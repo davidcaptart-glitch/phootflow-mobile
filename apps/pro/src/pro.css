@@ -177,3 +177,24 @@
 .gz-brush { fill: rgba(245, 13, 138, 0.12); stroke: #fff; stroke-width: 1.5; pointer-events: none; }
 .gz-brush.erase { fill: rgba(255, 255, 255, 0.08); stroke-dasharray: 4 4; }
 .mask-busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--line); }
+
+/* moda: prenda de FASHION en 3D (Fashion.tsx) */
+.fashion .lib-empty .ico { color: var(--accent-text); }
+.fa-error { color: var(--danger); max-width: 34ch; margin: 0 auto; text-align: center; }
+.fa-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(120% 90% at 50% 35%, #3a3d46 0%, #1d1f26 55%, #0b0c10 100%); }
+.fa-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fa-views { position: absolute; left: 0; right: 0; top: 8px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 0 10px; pointer-events: none; }
+.fa-views .chip { pointer-events: auto; height: 32px; font-size: 12.5px; background: rgba(5, 7, 15, 0.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.fa-plan { position: absolute; right: 10px; bottom: 10px; width: 44%; height: 58%; border-radius: 18px; background: rgba(5, 7, 15, 0.62); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--line); touch-action: none; }
+.fa-pieces { padding-top: 8px; padding-bottom: 2px; flex: none; }
+.fa-pieces .chip { height: 32px; font-size: 12.5px; }
+.fa-panel { flex: none; margin: 8px 12px 0; padding: 4px 0 8px; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--line); height: 30vh; overflow-y: auto; scrollbar-width: none; }
+.fa-panel::-webkit-scrollbar { display: none; }
+.fa-swatches { display: flex; gap: 10px; flex-wrap: wrap; padding: 2px 16px 6px; }
+.fa-sw { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); display: grid; place-items: center; position: relative; overflow: hidden; color: var(--strong); }
+.fa-sw.on { box-shadow: 0 0 0 2px #05070f, 0 0 0 4px var(--accent); }
+.fa-pick { background: conic-gradient(#f50d8a, #f2b84b, #3ccf91, #4da3ff, #7b2ff7, #f50d8a); cursor: pointer; }
+.fa-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.fa-none { background: var(--surface-2); }
+.chip.fa-off { opacity: 0.55; text-decoration: line-through; }
+.fa-empty { padding-top: 6px; }

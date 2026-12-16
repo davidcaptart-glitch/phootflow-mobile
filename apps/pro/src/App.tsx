@@ -6,11 +6,12 @@ import { setUnsavedWork } from "@phootflow/core";
 import { Design, Icon, ShareApp, type Asset } from "@phootflow/core/ui";
 import { libraryAssets, proSources } from "./designSources";
 import { Develop } from "./Develop";
+import { Fashion } from "./Fashion";
 import { Library, type Clip } from "./Library";
 import { Retouch } from "./retouch/Retouch";
 import { RetouchPicker } from "./retouch/Picker";
 
-type Mode = "develop" | "retouch" | "design";
+type Mode = "develop" | "retouch" | "design" | "fashion";
 
 export function App() {
   const [mode, setMode] = useState<Mode>("develop");
@@ -22,6 +23,8 @@ export function App() {
   /** Diseñar: las fotos elegidas en la biblioteca (o las últimas reveladas) ya como fuentes del Diseño común. */
   const [designAssets, setDesignAssets] = useState<{ initial: Asset[]; own: Asset[] } | null>(null);
   const [designKey, setDesignKey] = useState(0);
+  /** Moda con una prenda abierta: su pantalla ocupa todo (sin la navegación de abajo). */
+  const [garmentOpen, setGarmentOpen] = useState(false);
   const design = async (ids?: string[]) => {
     const all = await libraryAssets();
     const chosen = ids ? ids.map((id) => all.find((a) => a.id === `cat:${id}`)).filter((a): a is Asset => !!a) : [];
@@ -43,6 +46,8 @@ export function App() {
     <>
       {mode === "develop" ? (
         <Library key={libKey} onOpen={setOpen} clip={clip} onShare={() => setSharing(true)} onDesign={(ids) => void design(ids)} />
+      ) : mode === "fashion" ? (
+        <Fashion onOpen={setGarmentOpen} />
       ) : mode === "retouch" ? (
         <RetouchPicker onOpen={setRetouching} />
       ) : (
@@ -50,11 +55,13 @@ export function App() {
           <div class="stage-msg"><div class="spinner" /></div>
         </div>
       )}
-      <nav class="mode-nav" aria-label="Secciones">
-        {([["develop", "image", "Revelar"], ["retouch", "brush", "Retocar"], ["design", "carousel", "Diseñar"]] as [Mode, string, string][]).map(([m, ico, name]) => (
-          <button class={"tab" + (mode === m ? " on" : "")} onClick={() => setMode(m)}><Icon name={ico} size={20} />{name}</button>
-        ))}
-      </nav>
+      {!(mode === "fashion" && garmentOpen) && (
+        <nav class="mode-nav" aria-label="Secciones">
+          {([["develop", "image", "Revelar"], ["retouch", "brush", "Retocar"], ["design", "carousel", "Diseñar"], ["fashion", "shirt", "Moda"]] as [Mode, string, string][]).map(([m, ico, name]) => (
+            <button class={"tab" + (mode === m ? " on" : "")} onClick={() => setMode(m)}><Icon name={ico} size={20} />{name}</button>
+          ))}
+        </nav>
+      )}
       {sharing && <ShareApp appName="PhootFlow Pro" audience="edición profesional en el móvil" onClose={() => setSharing(false)} />}
     </>
   );

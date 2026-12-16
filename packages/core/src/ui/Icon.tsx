@@ -67,6 +67,7 @@ const P: Record<string, JSX.Element> = {
   target: <><circle cx="12" cy="12" r="7" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></>,
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   unlock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></>,
+  shirt: <path d="M8.5 3 3 6l2.2 4.2L7.5 9v12h9V9l2.3 1.2L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z" />,
   person: <><circle cx="12" cy="7.5" r="3.5" /><path d="M5 21c.9-4.2 3.6-7 7-7s6.1 2.8 7 7" /></>,
 };
 

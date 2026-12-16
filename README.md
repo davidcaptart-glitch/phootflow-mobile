@@ -36,6 +36,8 @@ packages/core/          base común (@phootflow/core)
   src/render/           revelador WebGL2 (shaders.ts, renderer.ts), decodificar fotos, filtros (LUT)
   src/ai/               IA local con MediaPipe: caras y segmentación persona / piel / pelo
   src/design/           tablero de diseño (una o varias páginas en fila) y plantillas para redes
+  src/fashion/          Moda (Pro): prendas .pfgarment exportadas desde FASHION de escritorio (ya caídas), visor
+                        WebGL2 y cambios de color, lavado, arrugas y arte que vuelven al PC (fashion_mobile.py)
   src/license/          licencia: mismo servidor y token Ed25519 que el PhootFlow de escritorio
   src/platform/         TODO lo que depende de dónde corre la app (ver «Apps nativas»)
   src/ui/               tema y pantalla de licencia comunes
