@@ -1,0 +1,378 @@
+/** Registro, confirmar el correo, entrar, recuperar, nueva contraseña y «Permitir» al programa. */
+import { useEffect, useState } from "preact/hooks";
+import { api, Aviso, Boton, Campo, Enlace, Marco, Tarjeta, TURNSTILE_SITE, useRuta } from "../app";
+import { ApiError, mensaje, typoHint } from "../api";
+
+const ORIGEN = () => location.origin;
+
+export function Acceso(p: { vuelta: { type: string; error?: string } | null }) {
+  const { ruta } = useRuta();
+  switch (ruta.path) {
+    case "/registro": return <Registro />;
+    case "/confirmar": return <Confirmar />;
+    case "/confirmado": return <Confirmado />;
+    case "/enlace-caducado": return <Caducado />;
+    case "/entrar": return <Entrar />;
+    case "/recuperar": return <Recuperar />;
+    case "/nueva-contrasena": return <NuevaContrasena />;
+    case "/oauth/consent": return <Permitir />;
+  }
+  return null;
+}
+
+function Pie(p: { pregunta: string; to: string; texto: string }) {
+  return <><span class="muted solo-ancho">{p.pregunta}</span><Enlace to={p.to} class="btn sm ghost">{p.texto}</Enlace></>;
+}
+
+/** El CAPTCHA (Turnstile o hCaptcha, el que se elija en Supabase): por ahora, un hueco. */
+function Captcha(p: { set: (t: string) => void }) {
+  useEffect(() => {
+    if (!TURNSTILE_SITE) p.set("hueco");   // sin clave pública: el hueco (el servidor de verdad lo rechazará)
+  }, []);
+  return <div class="captcha" aria-label="Comprobación de que no eres un robot">Comprobación de que no eres un robot</div>;
+}
+
+// ---------------------------------------------------------------- registro
+function Registro() {
+  const { ir } = useRuta();
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
+  const [acepto, setAcepto] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const pista = typoHint(correo);
+
+  const crear = async (e: Event) => {
+    e.preventDefault();
+    setError("");
+    if (clave.length < 10) return setError("La contraseña es demasiado corta: al menos 10 caracteres.");
+    if (!acepto) return setError("Para crear la cuenta hay que aceptar las condiciones y la política de privacidad.");
+    setOcupado(true);
+    try {
+      await api.signUp(correo.trim(), clave, captcha, ORIGEN() + "/confirmado");
+      ir("/confirmar?correo=" + encodeURIComponent(correo.trim()));
+    } catch (ex) {
+      setError(mensaje(ex));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const enlace = async () => {
+    if (!correo.includes("@")) return setError("Escribe tu correo y te mandamos el enlace.");
+    setOcupado(true);
+    try {
+      await api.magicLink(correo.trim(), ORIGEN() + "/");
+      ir("/confirmar?correo=" + encodeURIComponent(correo.trim()) + "&enlace=1");
+    } catch (ex) {
+      setError(mensaje(ex));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <Marco cabecera={<Pie pregunta="¿Ya tienes cuenta?" to="/entrar" texto="Entrar" />}>
+      <Tarjeta>
+        <h1>Crea tu cuenta PhootFlow</h1>
+        <p class="muted mt8">Para compartir con tus clientes, trabajar en equipo y entrar en el programa sin clave. Tu
+          licencia sigue funcionando con o sin cuenta.</p>
+        <form onSubmit={crear} noValidate>
+          <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido foco
+            pista={pista ? `¿Querías decir ${correo.split("@")[0]}@${pista}?` : undefined} />
+          <Campo id="clave" etiqueta="Contraseña" tipo="password" auto="new-password" valor={clave} set={setClave}
+            requerido pista="Mínimo 10 caracteres. Mejor una frase que recuerdes." />
+          <Captcha set={setCaptcha} />
+          <label class="check">
+            <input type="checkbox" checked={acepto} onChange={(e) => setAcepto((e.target as HTMLInputElement).checked)} />
+            <span>Acepto las <a class="link" href="https://phootflow.com/condiciones" target="_blank" rel="noopener">condiciones</a> y
+              la <a class="link" href="https://phootflow.com/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
+          </label>
+          {error && <div class="mt12"><Aviso tipo="err">{error}</Aviso></div>}
+          <Boton type="submit" tipo="primary block mt20" ocupado={ocupado}>Crear cuenta</Boton>
+        </form>
+        <div class="sep">o</div>
+        <Boton tipo="block" onClick={enlace} ocupado={ocupado}>Enviarme un enlace para entrar sin contraseña</Boton>
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+// ---------------------------------------------------------------- confirmar
+function Confirmar() {
+  const { ruta } = useRuta();
+  const correo = ruta.q.get("correo") || "";
+  const [espera, setEspera] = useState(60);
+  const [aviso, setAviso] = useState("");
+  useEffect(() => {
+    const t = setInterval(() => setEspera((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const otro = async () => {
+    try {
+      await (ruta.q.get("enlace") ? api.magicLink(correo, ORIGEN() + "/") : api.resend(correo));
+      setAviso("Te hemos mandado otro.");
+      setEspera(60);
+    } catch (ex) {
+      setAviso(mensaje(ex));
+    }
+  };
+  return (
+    <Marco>
+      <Tarjeta>
+        <div class="icono-grande" aria-hidden="true">✉</div>
+        <h1 class="mt16">Revisa tu correo</h1>
+        <p class="muted mt8">Te hemos enviado un enlace a <b class="fuerte">{correo || "tu correo"}</b>. Ábrelo para
+          terminar. Puedes abrirlo en el móvil: no hace falta que sea este navegador.</p>
+        <div class="mt20"><Aviso>¿No llega? Mira en spam o en «Promociones». Tarda menos de un minuto.</Aviso></div>
+        <div class="fila mt20">
+          <Boton onClick={otro} disabled={espera > 0 || !correo}>Enviarme otro</Boton>
+          <span class="small muted" aria-live="polite">{aviso || (espera > 0 ? `Podrás pedir otro en ${espera} s` : "")}</span>
+        </div>
+        <p class="small muted mt20">¿Está mal el correo? <Enlace to="/registro" class="link">Vuelve a empezar</Enlace>. Si
+          no se confirma en 7 días, el registro se borra solo.</p>
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+function Confirmado() {
+  return (
+    <Marco>
+      <Tarjeta>
+        <span class="pill ok"><span class="dot" />Correo confirmado</span>
+        <h1 class="mt12">¡Listo! Tu cuenta está activa</h1>
+        <p class="muted mt8">Ya puedes entrar en PhootFlow con tu cuenta desde Ajustes › Cuenta y licencia.</p>
+        <Enlace to="/" class="btn primary block mt20">Ir a Mi cuenta</Enlace>
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+function Caducado() {
+  const [correo, setCorreo] = useState("");
+  const [hecho, setHecho] = useState("");
+  const otro = async (e: Event) => {
+    e.preventDefault();
+    try {
+      await api.resend(correo.trim());
+      setHecho("Si hay un registro pendiente con ese correo, te llegará un enlace nuevo.");
+    } catch (ex) {
+      setHecho(mensaje(ex));
+    }
+  };
+  return (
+    <Marco>
+      <Tarjeta>
+        <span class="pill warn"><span class="dot" />Enlace caducado</span>
+        <h1 class="mt12">Este enlace ya no sirve</h1>
+        <p class="muted mt8">Caducó o ya se usó. Te enviamos uno nuevo y el anterior deja de valer.</p>
+        <form onSubmit={otro}>
+          <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido />
+          <Boton type="submit" tipo="primary block mt20">Enviarme otro enlace</Boton>
+        </form>
+        {hecho && <div class="mt12"><Aviso tipo="ok">{hecho}</Aviso></div>}
+        <p class="small muted mt20">¿Ya lo habías abierto? <Enlace to="/entrar" class="link">Entra</Enlace>.</p>
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+// ---------------------------------------------------------------- entrar y recuperar
+function Entrar() {
+  const { ruta, ir } = useRuta();
+  const sigue = ruta.q.get("sigue") || "/";
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
+  const [error, setError] = useState("");
+  const [nota, setNota] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const entrar = async (e: Event) => {
+    e.preventDefault();
+    setError("");
+    setOcupado(true);
+    try {
+      await api.signIn(correo.trim(), clave);
+      ir(sigue.startsWith("/") && !sigue.startsWith("//") ? sigue : "/", true);
+    } catch (ex) {
+      setError(mensaje(ex));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const enlace = async () => {
+    if (!correo.includes("@")) return setError("Escribe tu correo y te mandamos el enlace.");
+    try {
+      await api.magicLink(correo.trim(), ORIGEN() + sigue);
+      setNota("Si hay una cuenta con ese correo, te llegará un enlace para entrar.");
+    } catch (ex) {
+      setError(mensaje(ex));
+    }
+  };
+  return (
+    <Marco cabecera={<Pie pregunta="¿No tienes cuenta?" to="/registro" texto="Crear cuenta" />}>
+      <Tarjeta>
+        <h1>Entrar</h1>
+        {sigue.startsWith("/oauth/") && <p class="muted mt8">Entra para dar acceso a PhootFlow.</p>}
+        <form onSubmit={entrar} noValidate>
+          <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido foco
+            error={!!error} />
+          <Campo id="clave" etiqueta="Contraseña" tipo="password" auto="current-password" valor={clave} set={setClave}
+            requerido error={!!error} />
+          {error && <div class="mt8"><Aviso tipo="err">{error}</Aviso></div>}
+          <div class="fila mt8"><Enlace to="/recuperar" class="small link derecha">¿Olvidaste la contraseña?</Enlace></div>
+          <Boton type="submit" tipo="primary block mt20" ocupado={ocupado}>Entrar</Boton>
+        </form>
+        <div class="sep">o</div>
+        <Boton tipo="block" onClick={enlace}>Enviarme un enlace para entrar</Boton>
+        {nota && <div class="mt12"><Aviso tipo="ok">{nota}</Aviso></div>}
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+function Recuperar() {
+  const [correo, setCorreo] = useState("");
+  const [hecho, setHecho] = useState("");
+  const [error, setError] = useState("");
+  const enviar = async (e: Event) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await api.recover(correo.trim(), ORIGEN() + "/nueva-contrasena");
+      setHecho("Si hay una cuenta con ese correo, te llegará el enlace.");
+    } catch (ex) {
+      setError(mensaje(ex));
+    }
+  };
+  return (
+    <Marco cabecera={<Pie pregunta="¿Te acuerdas?" to="/entrar" texto="Entrar" />}>
+      <Tarjeta>
+        <h1>Recuperar la contraseña</h1>
+        <p class="muted mt8">Escribe tu correo y te mandamos un enlace para poner una nueva.</p>
+        <form onSubmit={enviar}>
+          <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido foco />
+          <Boton type="submit" tipo="primary block mt20">Enviar enlace</Boton>
+        </form>
+        {hecho && <div class="mt20"><Aviso tipo="ok">{hecho}</Aviso></div>}
+        {error && <div class="mt20"><Aviso tipo="err">{error}</Aviso></div>}
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+function NuevaContrasena() {
+  const { ir } = useRuta();
+  const [clave, setClave] = useState("");
+  const [todos, setTodos] = useState(true);
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  if (!api.session()) {
+    return <Marco><Tarjeta><h1>Este enlace ya no sirve</h1><p class="muted mt8">Pide otro en
+      <Enlace to="/recuperar" class="link"> Recuperar la contraseña</Enlace>.</p></Tarjeta></Marco>;
+  }
+  const guardar = async (e: Event) => {
+    e.preventDefault();
+    setError("");
+    if (clave.length < 10) return setError("La contraseña es demasiado corta: al menos 10 caracteres.");
+    setOcupado(true);
+    try {
+      await api.updateUser({ password: clave });
+      if (todos) await api.cuenta("cerrar_otras");
+      ir("/seguridad?hecho=contrasena", true);
+    } catch (ex) {
+      setError(mensaje(ex));
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <Marco>
+      <Tarjeta>
+        <h1>Pon una contraseña nueva</h1>
+        <form onSubmit={guardar}>
+          <Campo id="clave" etiqueta="Nueva contraseña" tipo="password" auto="new-password" valor={clave} set={setClave}
+            requerido foco pista="Mínimo 10 caracteres." />
+          <label class="check">
+            <input type="checkbox" checked={todos} onChange={(e) => setTodos((e.target as HTMLInputElement).checked)} />
+            <span>Cerrar la sesión en todos mis dispositivos (recomendado)</span>
+          </label>
+          {error && <div class="mt12"><Aviso tipo="err">{error}</Aviso></div>}
+          <Boton type="submit" tipo="primary block mt16" ocupado={ocupado}>Guardar</Boton>
+        </form>
+      </Tarjeta>
+    </Marco>
+  );
+}
+
+// ---------------------------------------------------------------- «PhootFlow para Windows quiere entrar en tu cuenta»
+function Permitir() {
+  const { ruta, ir } = useRuta();
+  const id = ruta.q.get("authorization_id") || "";
+  const [info, setInfo] = useState<any>(null);
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [hecho, setHecho] = useState(false);
+
+  useEffect(() => {
+    if (!api.session()) {
+      ir("/entrar?sigue=" + encodeURIComponent(location.pathname + location.search), true);
+      return;
+    }
+    api.authorization(id).then(setInfo).catch((ex) => {
+      if (ex instanceof ApiError && ex.status === 401) ir("/entrar?sigue=" + encodeURIComponent(location.pathname + location.search), true);
+      else setError(ex instanceof ApiError && ex.status === 404 ? "Esta petición ya no vale. Vuelve a intentarlo desde PhootFlow." : mensaje(ex));
+    });
+  }, [id]);
+
+  const decidir = async (si: boolean) => {
+    setOcupado(true);
+    try {
+      const r = await api.consent(id, si);
+      const u = new URL(r.redirect_url);
+      if (u.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)) {
+        throw new ApiError(400, "peticion");          // solo se vuelve al propio PC
+      }
+      setHecho(si);
+      location.assign(r.redirect_url);
+    } catch (ex) {
+      setError(mensaje(ex));
+      setOcupado(false);
+    }
+  };
+
+  const otra = async () => {
+    await api.signOut();
+    ir("/entrar?sigue=" + encodeURIComponent(location.pathname + location.search));
+  };
+
+  const app = info?.client?.name || "PhootFlow";
+  return (
+    <Marco>
+      <Tarjeta>
+        {error ? <><h1>No se ha podido</h1><div class="mt12"><Aviso tipo="err">{error}</Aviso></div></> : !info ? (
+          <p class="muted" aria-live="polite">Cargando…</p>
+        ) : hecho ? (
+          <><span class="pill ok"><span class="dot" />Hecho</span><h1 class="mt12">Vuelve a PhootFlow</h1>
+            <p class="muted mt8">Ya puedes cerrar esta pestaña.</p></>
+        ) : (
+          <>
+            <div class="fila"><img src="/logo.png" alt="" width={40} height={40} /><span class="muted" aria-hidden="true">⟶</span>
+              <span class="av" aria-hidden="true">{(info.user?.email || "?")[0].toUpperCase()}</span></div>
+            <h1 class="mt20 h1-sm">{app} quiere entrar en tu cuenta</h1>
+            <p class="muted mt12">Entrarás como <b class="fuerte">{info.user?.email}</b>.</p>
+            <div class="mt16"><Aviso>Podrá ver tu perfil y tus licencias, y aparecerá en «Dispositivos». Puedes quitarle el
+              acceso cuando quieras.</Aviso></div>
+            <div class="fila mt24">
+              <Boton tipo="ghost crece" onClick={() => decidir(false)} ocupado={ocupado}>No, gracias</Boton>
+              <Boton tipo="primary crece" onClick={() => decidir(true)} ocupado={ocupado} autoFocus>Permitir</Boton>
+            </div>
+            <p class="small muted mt16">¿No eres tú? <button type="button" class="link sin-boton" onClick={otra}>Entrar con otra cuenta</button></p>
+          </>
+        )}
+      </Tarjeta>
+    </Marco>
+  );
+}
