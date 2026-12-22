@@ -36,13 +36,24 @@ describe("cuenta · lógica", () => {
     const filas = joinDevices(
       [{ dispositivo_id: "web", nombre: "Chrome", tipo: "navegador", app: "cuenta-web", version: "", actual: true },
         { dispositivo_id: "pc", nombre: "Estudio", tipo: "escritorio", app: "phootflow-desktop", version: "0.4" }],
-      [{ id: "e1", licencia: "L", producto: "COMPLETE", dispositivo_id: "pc", nombre: "Estudio", version: "0.4" },
-        { id: "e2", licencia: "L", producto: "COMPLETE", dispositivo_id: null, nombre: "Viejo", version: "0.3" },
-        { id: "e3", licencia: "L2", producto: "COMPLETE", dispositivo_id: "revocado", nombre: "Otro", version: "0.4" },
-        { id: "e4", licencia: "L3", producto: "PHOTO", dispositivo_id: "pc", nombre: "Estudio", version: "0.4" }]);
+      [{ equipo_id: "e1", licencia: "L", producto: "COMPLETE", dispositivo_id: "pc", nombre: "Estudio", version: "0.4" },
+        { equipo_id: "e2", licencia: "L", producto: "COMPLETE", dispositivo_id: null, nombre: "Viejo", version: "0.3" },
+        { equipo_id: "e3", licencia: "L2", producto: "COMPLETE", dispositivo_id: "revocado", nombre: "Otro", version: "0.4" },
+        { equipo_id: "e4", licencia: "L3", producto: "PHOTO", dispositivo_id: "pc", nombre: "Estudio", version: "0.4" }]);
     expect(filas[0].dispositivo?.dispositivo_id).toBe("web");       // el actual, primero
-    expect(filas[1].equipos.map((e) => e.id)).toEqual(["e1", "e4"]); // un PC puede ocupar equipo en dos licencias
-    expect(filas.slice(2).map((f) => [f.dispositivo, f.equipos[0].id])).toEqual([[null, "e2"], [null, "e3"]]);
+    expect(filas[1].equipos.map((e) => e.equipo_id)).toEqual(["e1", "e4"]); // un PC puede ocupar equipo en dos licencias
+    expect(filas.slice(2).map((f) => [f.dispositivo, f.equipos[0].equipo_id])).toEqual([[null, "e2"], [null, "e3"]]);
+  });
+
+  it("liberar sin liberaciones: el error dice cuándo, sin más datos del servidor", async () => {
+    const { f } = fakeFetch({ "/functions/v1/tienda": () => [429, { error: "limite", proxima: "2027-01-05T10:00:00Z", x: "<b>" }] });
+    const st = new Mem();
+    st.setItem("pf-cuenta-sesion", JSON.stringify({ access_token: "a", refresh_token: "r", expires_at: 99999 }));
+    const e = await new Api("https://x", "", st, f, () => 1000).tienda("liberar", { equipo_id: "e1" }).catch((x) => x);
+    expect(e.code).toBe("limite");
+    expect(mensaje(e)).toContain("el 5 de enero");
+    const malo = new ApiError(429, "limite");
+    expect(mensaje(malo)).toContain("escribe a soporte");
   });
 
   it("hace …", () => {

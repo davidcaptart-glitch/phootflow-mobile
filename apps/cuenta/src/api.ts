@@ -12,6 +12,8 @@ export type User = { id: string; email: string; email_confirmed_at: string | nul
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export class ApiError extends Error {
+  /** Solo con el error `limite` de `liberar`: la fecha en que vuelve a haber liberaciones (validada, nada más). */
+  proxima?: string;
   constructor(public status: number, public code: string) {
     super(code);
   }
@@ -85,7 +87,10 @@ export class Api {
     }
     if (!r.ok) {
       const code = String((data && (data.error_code || data.error)) || "servidor");
-      throw new ApiError(r.status, /^[a-z0-9_]{1,48}$/.test(code) ? code : "servidor");
+      const e = new ApiError(r.status, /^[a-z0-9_]{1,48}$/.test(code) ? code : "servidor");
+      const p = data && data.proxima;
+      if (typeof p === "string" && /^\d{4}-\d{2}-\d{2}/.test(p) && !isNaN(Date.parse(p))) e.proxima = p;
+      throw e;
     }
     return data;
   }
@@ -220,7 +225,7 @@ function lev(a: string, b: string): number {
 
 export type Dispositivo = { dispositivo_id: string; nombre: string; tipo: string; app: string; app_nombre?: string;
   version: string; ultimo_uso?: string; actual?: boolean };
-export type Equipo = { id: string; licencia: string | null; producto: string; dispositivo_id: string | null;
+export type Equipo = { equipo_id: string; licencia: string | null; producto: string; dispositivo_id: string | null;
   nombre: string; version: string; ultimo_uso?: string };
 export type Fila = { dispositivo: Dispositivo | null; equipos: Equipo[] };
 
@@ -265,6 +270,8 @@ export const ERRORES: Record<string, string> = {
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos o entra con un enlace.",
   over_email_send_rate_limit: "Hemos mandado varios correos seguidos. Espera un minuto.",
   demasiadas: "Demasiados intentos. Espera un rato y vuelve a probar.",
+  limite: "Ya has liberado 3 equipos en los últimos 30 días. Si lo necesitas antes, escribe a soporte.",
+  solo_administrador: "Este equipo es de una licencia de organización: solo puede liberarlo su administrador.",
   sin_conexion: "Sin conexión. Comprueba tu red y vuelve a probar.",
   sin_sesion: "Tu sesión ha terminado. Vuelve a entrar.",
   cuenta_inactiva: "Tu cuenta no está activa.",
@@ -277,6 +284,9 @@ export const ERRORES: Record<string, string> = {
 };
 
 export function mensaje(e: unknown): string {
+  if (e instanceof ApiError && e.code === "limite" && e.proxima) {
+    return `Ya has liberado 3 equipos en los últimos 30 días. Podrás liberar otro el ${fecha(e.proxima)}. Si lo necesitas antes, escribe a soporte.`;
+  }
   if (e instanceof ApiError) return ERRORES[e.code] || (e.status === 429 ? ERRORES.demasiadas : "No se ha podido hacer. Inténtalo otra vez.");
   return "No se ha podido hacer. Inténtalo otra vez.";
 }
@@ -293,3 +303,8 @@ export const EVENTOS: Record<string, string> = {
   baja_pedida: "Pediste la baja", baja_cancelada: "Cancelaste la baja", datos_exportados: "Descargaste tus datos",
   licencia_vinculada: "Añadiste una licencia",
 };
+
+/** «5 de enero» */
+export function fecha(iso: string): string {
+  return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+}

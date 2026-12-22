@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { api, Aviso, Boton, Cabecera, Campo, Enlace, iniciales, useRuta, WEB } from "../app";
-import { ApiError, EVENTOS, hace, joinDevices, mensaje } from "../api";
+import { ApiError, EVENTOS, fecha, hace, joinDevices, mensaje } from "../api";
 import type { Dispositivo, Equipo, Fila } from "../api";
 import { Licencias } from "./licencias";
 
@@ -178,11 +178,11 @@ function Dispositivos() {
   };
   useEffect(() => { cargar(); }, []);
 
-  const hacer = async (f: () => Promise<unknown>, ok: string) => {
+  const hacer = async (f: () => Promise<unknown>, ok: string | ((r: any) => string)) => {
     setAviso("");
     try {
-      await f();
-      setAviso(ok);
+      const r = await f();
+      setAviso(typeof ok === "string" ? ok : ok(r));
       await cargar();
     } catch (ex) {
       setAviso(mensaje(ex));
@@ -194,7 +194,9 @@ function Dispositivos() {
   };
   const liberar = (e: Equipo) => {
     if (!confirm(`¿Liberar «${e.nombre}» de tu licencia ${e.producto}? Ese hueco queda libre para otro PC.`)) return;
-    hacer(() => api.tienda("liberar", { equipo_id: e.id }), "Equipo liberado.");
+    hacer(() => api.tienda("liberar", { equipo_id: e.equipo_id }), (r) => "Equipo liberado. " +
+      (typeof r?.quedan === "number" ? (r.quedan === 1 ? "Te queda 1 liberación" : `Te quedan ${r.quedan} liberaciones`) +
+        (r.proxima ? ` hasta el ${fecha(r.proxima)}.` : ".") : ""));
   };
   const renombrar = (d: Dispositivo) =>
     hacer(() => api.cuenta("dispositivo_renombrar", { dispositivo_id: d.dispositivo_id, nombre }), "Nombre cambiado.")
@@ -232,7 +234,7 @@ function Dispositivos() {
                 <div class="small muted">{[f.dispositivo.app_nombre, f.dispositivo.version && f.dispositivo.tipo !== "navegador" ? f.dispositivo.version : "",
                   hace(f.dispositivo.ultimo_uso) && "usado " + hace(f.dispositivo.ultimo_uso)].filter(Boolean).join(" · ")}</div>
                 {f.equipos.map((e) => (
-                  <div class="equipo" key={e.id}>
+                  <div class="equipo" key={e.equipo_id}>
                     <span class="small verde">Ocupa un equipo de tu licencia {e.producto}</span>
                     <Boton tipo="sm danger" onClick={() => liberar(e)}>Liberar el equipo de la licencia</Boton>
                   </div>
@@ -245,7 +247,7 @@ function Dispositivos() {
               </div>
             </li>
           ) : (
-            <li class="item" key={f.equipos[0].id}>
+            <li class="item" key={f.equipos[0].equipo_id}>
               <span class="ico" aria-hidden="true">🖥</span>
               <div class="crece">
                 <h3>{f.equipos[0].nombre || "Equipo sin cuenta"}</h3>
