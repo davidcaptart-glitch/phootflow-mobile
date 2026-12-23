@@ -288,6 +288,7 @@ export const ERRORES: Record<string, string> = {
   no_existe: "Ya no existe.",
   campo_no_valido: "Hay un dato que no se puede guardar.",
   otp_expired: "Este enlace ya no sirve.",
+  clave_no_valida: "Esa clave no es válida. Revisa que esté completa.",
   de_otra_cuenta: "Esta licencia ya pertenece a otra cuenta PhootFlow. Si es tuya, escríbenos a soporte.",
 };
 
