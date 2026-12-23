@@ -246,6 +246,22 @@ function Dispositivos() {
                 {!f.dispositivo.actual && <Boton tipo="sm" onClick={() => cerrar(f.dispositivo!)}>Cerrar sesión ahí</Boton>}
               </div>
             </li>
+          ) : f.revocado ? (
+            <li class="item" key={"rev-" + f.equipos[0].dispositivo_id}>
+              <span class="ico" aria-hidden="true">🖥</span>
+              <div class="crece">
+                <div class="fila"><h3>{f.equipos[0].nombre || "PC"}</h3>
+                  <span class="pill">Revocado</span></div>
+                <div class="small muted">Ya no tiene sesión con tu cuenta
+                  {f.equipos[0].ultimo_uso ? " · usado " + hace(f.equipos[0].ultimo_uso) : ""}</div>
+                {f.equipos.map((e) => (
+                  <div class="equipo" key={e.equipo_id}>
+                    <span class="small">Sigue ocupando un equipo de tu licencia {e.producto}</span>
+                    <Boton tipo="sm danger" onClick={() => liberar(e)}>Liberar el equipo de la licencia</Boton>
+                  </div>
+                ))}
+              </div>
+            </li>
           ) : (
             <li class="item" key={f.equipos[0].equipo_id}>
               <span class="ico" aria-hidden="true">🖥</span>

@@ -227,24 +227,31 @@ export type Dispositivo = { dispositivo_id: string; nombre: string; tipo: string
   version: string; ultimo_uso?: string; actual?: boolean };
 export type Equipo = { equipo_id: string; licencia: string | null; producto: string; dispositivo_id: string | null;
   nombre: string; version: string; ultimo_uso?: string };
-export type Fila = { dispositivo: Dispositivo | null; equipos: Equipo[] };
+export type Fila = { dispositivo: Dispositivo | null; equipos: Equipo[]; revocado?: boolean };
 
 /**
- * «Mis dispositivos» = una sola lista (acordado con licencias-web): cada dispositivo de IDENTITY con los equipos de
- * licencia que ocupa (`equipos.dispositivo_id`, su 005) y, aparte, los equipos sin dispositivo («Equipo sin cuenta»).
- * Un equipo cuyo dispositivo ya no está (sesión cerrada) también sale como sin cuenta: cerrar la sesión no libera.
+ * «Mis dispositivos» = una sola lista (acordado con licencias-web, docs/licencias_web.md §6.2): cada dispositivo de
+ * IDENTITY con los equipos de licencia que ocupa (`equipos.dispositivo_id`, su 005); después los dispositivos
+ * revocados que aún ocupan un equipo (al revocar, `dispositivo_id` no pasa a null: así se libera el de un PC
+ * robado), uno por dispositivo con todas sus líneas; y al final los equipos sin dispositivo («Equipo sin cuenta»).
+ * Cerrar la sesión no libera.
  */
 export function joinDevices(devs: Dispositivo[], equipos: Equipo[]): Fila[] {
   const by = new Map(devs.map((d) => [d.dispositivo_id, [] as Equipo[]]));
+  const revocados = new Map<string, Equipo[]>();
   const sueltos: Fila[] = [];
   for (const e of equipos) {
     const list = e.dispositivo_id ? by.get(e.dispositivo_id) : undefined;
     if (list) list.push(e);
-    else sueltos.push({ dispositivo: null, equipos: [e] });
+    else if (e.dispositivo_id) {
+      if (!revocados.has(e.dispositivo_id)) revocados.set(e.dispositivo_id, []);
+      revocados.get(e.dispositivo_id)!.push(e);
+    } else sueltos.push({ dispositivo: null, equipos: [e] });
   }
-  const filas = devs.map((d) => ({ dispositivo: d, equipos: by.get(d.dispositivo_id)! }));
+  const filas: Fila[] = devs.map((d) => ({ dispositivo: d, equipos: by.get(d.dispositivo_id)! }));
   filas.sort((a, b) => Number(!!b.dispositivo?.actual) - Number(!!a.dispositivo?.actual));
-  return [...filas, ...sueltos];
+  const rev: Fila[] = [...revocados.values()].map((eqs) => ({ dispositivo: null, equipos: eqs, revocado: true }));
+  return [...filas, ...rev, ...sueltos];
 }
 
 /** «hace 3 min», «hace 12 días»… (sin librerías). */
@@ -272,6 +279,7 @@ export const ERRORES: Record<string, string> = {
   demasiadas: "Demasiados intentos. Espera un rato y vuelve a probar.",
   limite: "Ya has liberado 3 equipos en los últimos 30 días. Si lo necesitas antes, escribe a soporte.",
   solo_administrador: "Este equipo es de una licencia de organización: solo puede liberarlo su administrador.",
+  no_encontrado: "Ese equipo ya no está en tus licencias.",
   sin_conexion: "Sin conexión. Comprueba tu red y vuelve a probar.",
   sin_sesion: "Tu sesión ha terminado. Vuelve a entrar.",
   cuenta_inactiva: "Tu cuenta no está activa.",
