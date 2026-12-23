@@ -114,7 +114,7 @@ export function Precios() {
           <div class="col-izq">
             <div class="gratis">
               <strong class="cero">0 €</strong><span class="fuerte">Versión gratuita</span>
-              <span class="muted small crece">Todos los módulos. Exporta hasta 2048 px, con la marca de PhootFlow.</span>
+              <span class="muted small crece">Todos los módulos, sin marca de agua. Exporta hasta 2048 px.</span>
               <Enlace to="/registro" class="btn sm">Empezar gratis</Enlace>
             </div>
             <div class="familias">
@@ -170,9 +170,10 @@ export function Precios() {
         <table class="comparar mt12">
           <thead><tr><th /><th>Versión gratuita</th><th>De pago</th></tr></thead>
           <tbody>
-            <tr><th>Módulos</th><td>Todos los que están a la venta</td><td>Tus familias, sin límites; los demás, como en la gratuita</td></tr>
-            <tr><th>Exportar fotos y diseños</th><td>Hasta 2048 px, con marca de PhootFlow</td><td>A tamaño completo, sin marca</td></tr>
-            <tr><th>Imprenta y taller</th><td>No</td><td>PDF de imprenta y DXF</td></tr>
+            <tr><th>Módulos</th><td>Todos, también los de 3D</td><td>Tus familias, sin límites; los demás, como en la gratuita</td></tr>
+            <tr><th>Exportar fotos y diseños</th><td>Hasta 2048 px, sin marca de agua</td><td>A tamaño completo</td></tr>
+            <tr><th>Imprenta y taller</th><td>No</td><td>PDF de imprenta, paños, ficha técnica, DTF y láser</td></tr>
+            <tr><th>Vectores y 3D para producción</th><td>No</td><td>DXF, EPS y archivos de taller</td></tr>
             <tr><th>Espacios para tu oficio</th><td>No</td><td>{euros(t.espacio_cent)} al mes cada uno <Proximamente /></td></tr>
             <tr><th>Precio</th><td>0 €</td><td>Desde {euros(t.familia_cent)} al mes, con IVA</td></tr>
           </tbody>
