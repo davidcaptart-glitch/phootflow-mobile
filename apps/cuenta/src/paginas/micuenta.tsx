@@ -184,8 +184,8 @@ function Dispositivos() {
     setAviso("");
     try {
       const r = await f();
+      await cargar();                            // el aviso, con la lista ya al día (si no, se veía la de antes)
       setAviso(typeof ok === "string" ? ok : ok(r));
-      await cargar();
     } catch (ex) {
       setAviso(mensaje(ex));
     }
