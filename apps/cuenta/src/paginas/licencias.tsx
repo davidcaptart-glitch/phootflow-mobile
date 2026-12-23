@@ -1,19 +1,42 @@
 /**
  * Mi cuenta › Licencias. El armazón es de IDENTITY; lo de dentro es de licencias-web (LICENSING, función `tienda`:
- * `mis_licencias`, `vincular`; acordado en docs/licencias_web.md §2.3, commit 84d2ec6). Hoy, contra el servidor
- * simulado. Comprar, cambiar de plan, facturas y tarjeta también irán aquí, cuando los haga licencias-web.
+ * `mis_licencias`, `vincular`; acordado en docs/licencias_web.md §2.3, commit 84d2ec6; la forma de la respuesta es la
+ * de la 008). Hoy, contra el servidor simulado. Comprar, cambiar de plan, facturas y tarjeta también irán aquí, cuando los haga licencias-web.
  */
 import { useEffect, useState } from "preact/hooks";
 import { api, Aviso, Boton, WEB } from "../app";
 import { mensaje } from "../api";
 import { Cabeza } from "./micuenta";
 
-type Licencia = { licencia: string | null; producto: string; estado: string; hasta: string | null;
-  equipos_max: number; equipos_usados: number; origen: string };
+// La respuesta de `tienda` › `mis_licencias` (licencia.mis_licencias de la 008).
+type Contratacion = { producto: string; nombre: string; estado: string; fin_periodo: string | null;
+  gracia_hasta: string | null; cancelar_al_final: boolean; origen: string; periodo: string | null };
+type Licencia = { licencia: string; producto: string; origen: string; estado: string; clave_fin: string;
+  caduca: string | null; equipos_max: number; equipos_usados: number; contrataciones: Contratacion[];
+  prueba_hasta: string | null; suscripcion: string | null };
 
-const ESTADO: Record<string, [string, string]> = {
-  activa: ["ok", "Activa"], prueba: ["warn", "Prueba"], caducada: ["", "Caducada"], revocada: ["", "Revocada"],
-};
+const fecha = (d: string) => new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+const dias = (d: string) => Math.max(0, Math.ceil((Date.parse(d) - Date.now()) / 86400000));
+
+// [clase de la píldora, texto, detalle]
+function estado(l: Licencia): [string, string, string] {
+  const vivas = l.contrataciones.filter((c) => c.estado !== "terminada");
+  if (l.estado === "revocada") return ["", "Revocada", ""];
+  const impago = vivas.find((c) => c.estado === "impagada");
+  if (impago) return ["warn", "Pago pendiente", impago.gracia_hasta ? `la tienes hasta el ${fecha(impago.gracia_hasta)}` : ""];
+  if (vivas.some((c) => c.estado === "suspendida")) return ["warn", "En revisión", "en pausa mientras se revisa un pago"];
+  if (vivas.length) {
+    const fin = vivas.find((c) => c.cancelar_al_final && c.fin_periodo);
+    if (fin) return ["", "Se acaba", `cancelada · la tienes hasta el ${fecha(fin.fin_periodo!)}`];
+    if (l.caduca) return ["ok", "Activa", `hasta el ${fecha(l.caduca)}`];
+    return ["ok", "Activa", "sin caducidad"];
+  }
+  if (l.prueba_hasta && Date.parse(l.prueba_hasta) > Date.now()) {
+    const n = dias(l.prueba_hasta);
+    return ["warn", "Prueba", `te ${n === 1 ? "queda 1 día" : `quedan ${n} días`} · hasta el ${fecha(l.prueba_hasta)}`];
+  }
+  return ["", "Caducada", ""];
+}
 
 export function Licencias() {
   const [lics, setLics] = useState<Licencia[] | null>(null);
@@ -44,17 +67,16 @@ export function Licencias() {
       {!lics ? !error && <p class="muted">Cargando…</p> : (
         <ul class="panel lista" aria-label="Tus licencias">
           {lics.length === 0 && <li class="item muted">Aún no tienes licencias en tu cuenta.</li>}
-          {lics.map((l, i) => {
-            const [t, txt] = ESTADO[l.estado] || ["", l.estado];
+          {lics.map((l) => {
+            const [t, txt, detalle] = estado(l);
             return (
-              <li class="item" key={i}>
+              <li class="item" key={l.licencia}>
                 <span class="ico rosa" aria-hidden="true">◆</span>
                 <div class="crece"><h3>{l.producto}</h3>
-                  <div class="small muted">{[l.licencia && `Licencia ${l.licencia}`,
-                    l.hasta ? `hasta el ${new Date(l.hasta).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}` : "sin caducidad",
+                  <div class="small muted">{[`Licencia PF-••••-${l.clave_fin}`, detalle,
                     `${l.equipos_usados} de ${l.equipos_max} equipos`].filter(Boolean).join(" · ")}</div></div>
                 <span class={"pill " + t}><span class="dot" />{txt}</span>
-                {l.estado === "prueba" && <a class="btn sm primary" href={WEB + "/precios"}>Ver precios</a>}
+                {txt === "Prueba" && <a class="btn sm primary" href={WEB + "/precios"}>Ver precios</a>}
               </li>
             );
           })}
