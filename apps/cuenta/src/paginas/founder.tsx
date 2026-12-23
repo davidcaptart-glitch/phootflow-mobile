@@ -3,7 +3,9 @@
  * Mi cuenta. El contrato es de licencias-web (docs/licencias_web.md §8.3 bis, migración 011): `tienda founder {token}`
  * con la sesión de la cuenta → {licencia, ya, hasta, nombres}; errores invitacion_no_valida, caducada, usada,
  * retirada, otro_correo, correo_sin_verificar, cuenta_inactiva. La invitación solo la acepta una cuenta con ese correo
- * verificado, vale 14 días y se usa una vez. Antes de aceptar no hay forma de ver qué incluye: se enseña al aceptar.
+ * verificado, vale 14 días y se usa una vez. Con sesión, antes de aceptar se consulta sin aceptar
+ * (`{token, ver: true}`, 014: estado, ya, nombres, hasta, caduca y correo tuyo | otro | sin_verificar, nunca el correo
+ * invitado) y se enseña qué incluye y hasta cuándo; si la consulta no está (014 sin aplicar), se acepta a ciegas.
  *
  * El token no se queda en la dirección: se guarda en este navegador (como mucho un día, para el registro y la
  * confirmación del correo) y se quita de la barra y del historial. Se borra al aceptar o si ya no sirve.
@@ -37,6 +39,7 @@ function olvidar() {
 }
 
 type Hecha = { ya: boolean; hasta: string | null; nombres: string[] };
+type Vista = { nombres: string[]; hasta: string | null; caduca: string | null };
 type Fallo = { codigo: string; titulo: string; texto: string; pill: string; otra?: boolean; guardar?: boolean };
 
 // Lo que ve la persona en cada caso. Nunca se dice el correo de la invitación ni de quién es la cuenta que la usó.
@@ -70,6 +73,40 @@ export function Founder() {
   const [error, setError] = useState<Fallo | null>(null);
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [vista, setVista] = useState<Vista | null>(null);
+  const [mirando, setMirando] = useState(false);
+
+  // Lo que pasa cuando la tienda dice que no: 401 = a entrar; los códigos de la invitación, su pantalla.
+  const tratar = (ex: unknown) => {
+    if (ex instanceof ApiError && ex.status === 401) {
+      ir("/entrar?sigue=/founder", true);
+    } else if (ex instanceof ApiError && FALLOS[ex.code]) {
+      const f = fallo(ex.code);
+      if (!f.guardar) olvidar();
+      setError(f);
+    } else {
+      setAviso(mensaje(ex));
+    }
+  };
+
+  // Ver la invitación sin aceptarla (014). Si no se puede (sin la 014, sin red), se sigue como antes: aceptar a ciegas.
+  const consultar = async (t: string) => {
+    setMirando(true);
+    try {
+      const r = await api.tienda("founder", { token: t, ver: true });
+      const nombres = Array.isArray(r.nombres) ? r.nombres : [];
+      if (r.estado === "aceptada" && r.ya) {
+        olvidar();
+        setHecha({ ya: true, hasta: r.hasta ?? null, nombres });
+      } else if (r.correo === "otro") setError(fallo("otro_correo"));
+      else if (r.correo === "sin_verificar") setError(fallo("correo_sin_verificar"));
+      else setVista({ nombres, hasta: r.hasta ?? null, caduca: r.caduca ?? null });
+    } catch (ex) {
+      if (ex instanceof ApiError && (ex.status === 401 || FALLOS[ex.code])) tratar(ex);
+    } finally {
+      setMirando(false);
+    }
+  };
 
   useEffect(() => {
     const t = ruta.q.get("t");
@@ -82,6 +119,7 @@ export function Founder() {
     setToken(p);
     if (p && api.session()) {
       api.cuenta("perfil").then((r) => setCorreo(r.perfil?.email || "")).catch(() => setCorreo(""));
+      consultar(p);
     }
     setListo(true);
   }, []);
@@ -95,17 +133,7 @@ export function Founder() {
       olvidar();
       setHecha({ ya: !!r.ya, hasta: r.hasta ?? null, nombres: Array.isArray(r.nombres) ? r.nombres : [] });
     } catch (ex) {
-      if (ex instanceof ApiError && ex.status === 401) {
-        ir("/entrar?sigue=/founder", true);
-        return;
-      }
-      if (ex instanceof ApiError && FALLOS[ex.code]) {
-        const f = fallo(ex.code);
-        if (!f.guardar) olvidar();
-        setError(f);
-      } else {
-        setAviso(mensaje(ex));
-      }
+      tratar(ex);
     } finally {
       setOcupado(false);
     }
@@ -116,7 +144,7 @@ export function Founder() {
     ir("/entrar?sigue=/founder");
   };
 
-  if (!listo) return <Marco><Tarjeta><p class="muted">Cargando…</p></Tarjeta></Marco>;
+  if (!listo || mirando) return <Marco><Tarjeta><p class="muted">Cargando…</p></Tarjeta></Marco>;
 
   // Aceptada (o ya lo estaba con esta cuenta)
   if (hecha) {
@@ -150,7 +178,7 @@ export function Founder() {
               <Boton tipo="primary block mt20" onClick={otraCuenta}>Entrar con otra cuenta</Boton>
             </>
           ) : error.codigo === "correo_sin_verificar" ? (
-            <Boton tipo="primary block mt20" onClick={() => { setError(null); aceptar(); }}>Ya lo he confirmado</Boton>
+            <Boton tipo="primary block mt20" onClick={() => { setError(null); if (token) consultar(token); }}>Ya lo he confirmado</Boton>
           ) : error.codigo === "cuenta_inactiva" ? (
             <Enlace to="/privacidad" class="btn primary block mt20">Ir a Privacidad y datos</Enlace>
           ) : (
@@ -184,12 +212,16 @@ export function Founder() {
       <Tarjeta>
         <span class="pill ok"><span class="dot" />Invitación founder</span>
         <h1 class="mt12">Te invitamos a PhootFlow como founder</h1>
-        <p class="muted mt8">Usarás PhootFlow gratis con lo que te hayan preparado, sin precio ni tarjeta y sin los
-          límites de la versión gratuita. Al aceptarla verás qué incluye y hasta cuándo.</p>
+        <p class="muted mt8">Usarás PhootFlow gratis{vista ? "" : " con lo que te hayan preparado"}, sin precio ni
+          tarjeta y sin los límites de la versión gratuita.{sesion && vista ? "" : " Al aceptarla verás qué incluye y hasta cuándo."}</p>
+        {sesion && vista && <>
+          <Incluye nombres={vista.nombres} hasta={vista.hasta} />
+          {vista.caduca && <p class="small muted mt12">Puedes aceptarla hasta el {fecha(vista.caduca)}.</p>}
+        </>}
         {sesion ? (
           <>
-            <div class="mt20"><Aviso>Se aceptará con {correo ? <b class="fuerte">{correo}</b> : "tu cuenta"}. Tiene que ser
-              el mismo correo donde recibiste la invitación.</Aviso></div>
+            <div class="mt20"><Aviso>Se aceptará con {correo ? <b class="fuerte">{correo}</b> : "tu cuenta"}.{vista
+              ? " Es el correo de la invitación." : " Tiene que ser el mismo correo donde recibiste la invitación."}</Aviso></div>
             {aviso && <div class="mt12"><Aviso tipo="err">{aviso}</Aviso></div>}
             <Boton tipo="primary block mt20" onClick={aceptar} ocupado={ocupado}>Aceptar la invitación</Boton>
             <Boton tipo="block ghost mt8" onClick={otraCuenta}>No es mi cuenta: entrar con otra</Boton>
