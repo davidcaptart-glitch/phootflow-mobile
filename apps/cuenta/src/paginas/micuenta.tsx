@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { api, Aviso, Boton, Cabecera, Campo, Enlace, iniciales, useRuta, WEB } from "../app";
 import { ApiError, EVENTOS, fecha, hace, joinDevices, mensaje } from "../api";
 import type { Dispositivo, Equipo, Fila } from "../api";
+import { FounderBloque } from "./founder";
 import { Licencias } from "./licencias";
 
 /** El plazo de la baja lo decide David (ID-11): un solo valor. Mientras sea null, no se enseña ningún número. */
@@ -124,6 +125,7 @@ function Perfil(p: { perfil: any; cambiar: (x: any) => void }) {
   return (
     <>
       <Cabeza titulo="Perfil" texto="Lo que pones aquí es privado salvo lo que marques como público." />
+      <FounderBloque />
       <form class="panel pb" onSubmit={guardar}>
         <div class="fila">
           <span class="av grande" aria-hidden="true">{iniciales(d.nombre || d.nombre_publico, p.perfil.email)}</span>

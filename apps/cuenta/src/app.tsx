@@ -4,6 +4,7 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import type { ComponentChildren, JSX } from "preact";
 import { Api } from "./api";
 import { Acceso } from "./paginas/acceso";
+import { Founder } from "./paginas/founder";
 import { MiCuenta } from "./paginas/micuenta";
 import { Compra, Precios } from "./paginas/tienda";
 
@@ -70,6 +71,7 @@ export function App() {
   return (
     <RutaCtx.Provider value={{ ruta, ir }}>
       {ruta.path === "/precios" ? <Precios /> : ruta.path === "/comprar" ? <Compra /> :
+        ruta.path === "/founder" ? <Founder /> :
         acceso ? <Acceso vuelta={vuelta} /> : <MiCuenta />}
     </RutaCtx.Provider>
   );
@@ -81,7 +83,7 @@ const TITULOS: Record<string, string> = {
   "/registro": "Crear cuenta", "/confirmar": "Revisa tu correo", "/confirmado": "Cuenta activa",
   "/entrar": "Entrar", "/recuperar": "Recuperar la contraseña", "/nueva-contrasena": "Nueva contraseña",
   "/oauth/consent": "Permitir", "/": "Perfil", "/perfil": "Perfil", "/licencias": "Licencias",
-  "/dispositivos": "Dispositivos", "/precios": "Precios", "/comprar": "Revisa tu plan", "/seguridad": "Seguridad", "/privacidad": "Privacidad y datos",
+  "/dispositivos": "Dispositivos", "/precios": "Precios", "/comprar": "Revisa tu plan", "/founder": "Invitación founder", "/seguridad": "Seguridad", "/privacidad": "Privacidad y datos",
 };
 
 // ---------------------------------------------------------------- piezas

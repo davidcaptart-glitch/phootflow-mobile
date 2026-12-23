@@ -293,6 +293,13 @@ export const ERRORES: Record<string, string> = {
   no_existe: "Ya no existe.",
   campo_no_valido: "Hay un dato que no se puede guardar.",
   otp_expired: "Este enlace ya no sirve.",
+  // founder (D-272): la página /founder pone su propio texto; estos, por si salen en otro sitio
+  invitacion_no_valida: "Este enlace de invitación no vale.",
+  caducada: "Esta invitación caducó.",
+  usada: "Esta invitación ya se aceptó.",
+  retirada: "Esta invitación ya no está disponible.",
+  otro_correo: "La invitación es para otro correo.",
+  correo_sin_verificar: "Confirma tu correo primero.",
   clave_no_valida: "Esa clave no es válida. Revisa que esté completa.",
   de_otra_cuenta: "Esta licencia ya pertenece a otra cuenta PhootFlow. Si es tuya, escríbenos a soporte.",
 };

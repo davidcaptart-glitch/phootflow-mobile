@@ -2,6 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, Aviso, Boton, Campo, Enlace, Marco, Tarjeta, TURNSTILE_SITE, useRuta } from "../app";
 import { ApiError, mensaje, typoHint } from "../api";
+import { invitacionPendiente } from "./founder";
 
 const ORIGEN = () => location.origin;
 
@@ -144,7 +145,9 @@ function Confirmado() {
         <span class="pill ok"><span class="dot" />Correo confirmado</span>
         <h1 class="mt12">¡Listo! Tu cuenta está activa</h1>
         <p class="muted mt8">Ya puedes entrar en PhootFlow con tu cuenta desde Ajustes › Cuenta y licencia.</p>
-        <Enlace to="/" class="btn primary block mt20">Ir a Mi cuenta</Enlace>
+        {invitacionPendiente()
+          ? <Enlace to="/founder" class="btn primary block mt20">Seguir con tu invitación founder</Enlace>
+          : <Enlace to="/" class="btn primary block mt20">Ir a Mi cuenta</Enlace>}
       </Tarjeta>
     </Marco>
   );
