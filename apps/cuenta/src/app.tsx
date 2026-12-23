@@ -5,6 +5,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Api } from "./api";
 import { Acceso } from "./paginas/acceso";
 import { MiCuenta } from "./paginas/micuenta";
+import { Compra, Precios } from "./paginas/tienda";
 
 const SERVER = import.meta.env.VITE_CUENTA_SERVER || "";
 export const api = new Api(SERVER, import.meta.env.VITE_CUENTA_ANON || "", window.localStorage);
@@ -68,7 +69,8 @@ export function App() {
   const acceso = ACCESO.includes(ruta.path);
   return (
     <RutaCtx.Provider value={{ ruta, ir }}>
-      {acceso ? <Acceso vuelta={vuelta} /> : <MiCuenta />}
+      {ruta.path === "/precios" ? <Precios /> : ruta.path === "/comprar" ? <Compra /> :
+        acceso ? <Acceso vuelta={vuelta} /> : <MiCuenta />}
     </RutaCtx.Provider>
   );
 }
@@ -79,7 +81,7 @@ const TITULOS: Record<string, string> = {
   "/registro": "Crear cuenta", "/confirmar": "Revisa tu correo", "/confirmado": "Cuenta activa",
   "/entrar": "Entrar", "/recuperar": "Recuperar la contraseña", "/nueva-contrasena": "Nueva contraseña",
   "/oauth/consent": "Permitir", "/": "Perfil", "/perfil": "Perfil", "/licencias": "Licencias",
-  "/dispositivos": "Dispositivos", "/seguridad": "Seguridad", "/privacidad": "Privacidad y datos",
+  "/dispositivos": "Dispositivos", "/precios": "Precios", "/comprar": "Revisa tu plan", "/seguridad": "Seguridad", "/privacidad": "Privacidad y datos",
 };
 
 // ---------------------------------------------------------------- piezas

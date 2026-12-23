@@ -194,6 +194,11 @@ export class Api {
   tienda(accion: string, campos: Record<string, unknown> = {}): Promise<any> {
     return this.authed("/functions/v1/tienda", { body: { accion, ...campos } });
   }
+
+  /** `tienda` sin sesión: `precios` (la tarifa) y `presupuesto` (el total lo calcula el servidor; D-274). */
+  tiendaPublica(accion: "precios" | "presupuesto", campos: Record<string, unknown> = {}): Promise<any> {
+    return this.call("/functions/v1/tienda", { body: { accion, ...campos } });
+  }
 }
 
 // ---------------------------------------------------------------- lógica sin pantalla (probada en tests/cuenta.test.ts)
