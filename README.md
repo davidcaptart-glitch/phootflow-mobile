@@ -181,6 +181,16 @@ Supabase, con el campo `producto` (migración `002_productos.sql`). La app manda
 Las claves se crean con la ventana de licencias de escritorio (campo «Producto») o con
 `python admin_licencias.py crear "Ana" --producto lite`.
 
+## Prueba de la cámara por wifi (`apps/prueba-camara`, D-399)
+
+App de Android aparte (`com.phootflow.pruebacamara`, Java, sin bibliotecas) para saber si una Sony α6700 entrega cada foto por wifi
+mientras se dispara. No es un producto ni se publica. `ptp/` = PTP/IP estándar (ISO 15740) sin Android: `PtpIp` (solo puede pedir lo de
+`Ptp.READ_ONLY`: ni borrar, ni disparar, ni ajustes), `Finder` (busca la puerta 15740; si solo contesta un SSH, la cámara pide clave),
+`Probe` (copia lo nuevo, por aviso o mirando la lista cada 2 s; vuelve tras un corte) y `Report` (registro sin datos personales). Si la cámara
+pide clave, emparejamiento o el saludo propio de Sony, lo dice y se para. `Link` = la wifi de la cámara (el resto del móvil sigue con sus datos)
+o la Zona Wi-Fi del móvil. Compilar sin red, en `apps/prueba-camara/android`: `gradlew --offline :app:assembleDebug :app:testDebugUnitTest`.
+Cámara simulada para el emulador: `simulada/CamaraSimulada.java` (en la app, «Ya he unido el móvil» y la dirección `10.0.2.2`).
+
 ## Apps nativas (Android / iOS) con Capacitor
 
 Lite y Pro son también apps nativas con [Capacitor 8](https://capacitorjs.com): la misma web dentro de una app,

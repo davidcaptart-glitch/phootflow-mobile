@@ -28,7 +28,7 @@ public class ProbeTest {
     private Report report;
     private volatile Probe.End end;
     private volatile String endText = "";
-    private final List<String> states = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> states = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final List<byte[]> photos = Collections.synchronizedList(new ArrayList<>());
     private final List<Long> waits = Collections.synchronizedList(new ArrayList<>());
 
