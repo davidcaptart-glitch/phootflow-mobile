@@ -12,15 +12,18 @@ interface Props {
   wordmark: string;
   /** Logo solo (símbolo), se muestra grande. */
   mark?: string;
+  /** Lo que se puede usar sin activar la app (escanear para el PC, que va incluido con PhootFlow de escritorio). */
+  free?: { label: string; render: (back: () => void) => ComponentChildren };
   children: ComponentChildren;
 }
 
-export function LicenseGate({ product, appName, version, wordmark, mark = "/mark.png", children }: Props) {
+export function LicenseGate({ product, appName, version, wordmark, mark = "/mark.png", free, children }: Props) {
   const [st, setSt] = useState<L.Status | null>(null);
   const [clave, setClave] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [devSkip, setDevSkip] = useState(false);
+  const [inFree, setInFree] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -36,6 +39,7 @@ export function LicenseGate({ product, appName, version, wordmark, mark = "/mark
   }, [product, version]);
 
   if (devSkip || st?.ok) return <>{children}</>;
+  if (free && inFree) return <>{free.render(() => setInFree(false))}</>;
   if (!st) return <div class="screen"><div class="overlay"><div class="spinner" /></div></div>;
 
   const go = async () => {
@@ -99,6 +103,7 @@ export function LicenseGate({ product, appName, version, wordmark, mark = "/mark
             Restaurar compras
           </button>
         )}
+        {free && <button class="btn ghost block" onClick={() => setInFree(true)}>{free.label}</button>}
         <p class="muted small" style={{ margin: 0 }}>
           La clave queda vinculada a este móvil y funciona hasta 7 días sin conexión.
         </p>

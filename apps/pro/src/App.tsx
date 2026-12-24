@@ -3,7 +3,7 @@
 // Estado: Revelar, Retocar y Diseñar (el de Lite, tipo SCRL); el Diseñar tipo Canva completo, en curso.
 import { useEffect, useState } from "preact/hooks";
 import { setUnsavedWork } from "@phootflow/core";
-import { Design, Icon, ShareApp, type Asset } from "@phootflow/core/ui";
+import { Design, Icon, Scan, ShareApp, type Asset } from "@phootflow/core/ui";
 import { libraryAssets, proSources } from "./designSources";
 import { Develop } from "./Develop";
 import { Fashion } from "./Fashion";
@@ -11,7 +11,7 @@ import { Library, type Clip } from "./Library";
 import { Retouch } from "./retouch/Retouch";
 import { RetouchPicker } from "./retouch/Picker";
 
-type Mode = "develop" | "retouch" | "design" | "fashion";
+type Mode = "develop" | "retouch" | "design" | "fashion" | "scan";
 
 export function App() {
   const [mode, setMode] = useState<Mode>("develop");
@@ -25,6 +25,8 @@ export function App() {
   const [designKey, setDesignKey] = useState(0);
   /** Moda con una prenda abierta: su pantalla ocupa todo (sin la navegación de abajo). */
   const [garmentOpen, setGarmentOpen] = useState(false);
+  /** Escanear con un escaneo a medias: la cámara ocupa todo. */
+  const [scanOpen, setScanOpen] = useState(false);
   const design = async (ids?: string[]) => {
     const all = await libraryAssets();
     const chosen = ids ? ids.map((id) => all.find((a) => a.id === `cat:${id}`)).filter((a): a is Asset => !!a) : [];
@@ -34,7 +36,7 @@ export function App() {
   };
   useEffect(() => { if (mode === "design" && !designAssets) void design(); }, [mode]);
   // con una foto abierta en Revelar o en Retocar, la versión nueva espera a que vuelva a la biblioteca
-  useEffect(() => setUnsavedWork(open != null || retouching != null || (mode === "design" && !!designAssets)), [open, retouching, mode, designAssets]);
+  useEffect(() => setUnsavedWork(open != null || retouching != null || (mode === "scan" && scanOpen) || (mode === "design" && !!designAssets)), [open, retouching, mode, designAssets, scanOpen]);
 
   if (open && mode === "develop")
     return <Develop id={open} clip={clip} setClip={setClip} onBack={() => { setOpen(null); setLibKey((k) => k + 1); }} />;
@@ -48,6 +50,8 @@ export function App() {
         <Library key={libKey} onOpen={setOpen} clip={clip} onShare={() => setSharing(true)} onDesign={(ids) => void design(ids)} />
       ) : mode === "fashion" ? (
         <Fashion onOpen={setGarmentOpen} />
+      ) : mode === "scan" ? (
+        <Scan onOpen={setScanOpen} />
       ) : mode === "retouch" ? (
         <RetouchPicker onOpen={setRetouching} />
       ) : (
@@ -55,9 +59,9 @@ export function App() {
           <div class="stage-msg"><div class="spinner" /></div>
         </div>
       )}
-      {!(mode === "fashion" && garmentOpen) && (
+      {!(mode === "fashion" && garmentOpen) && !(mode === "scan" && scanOpen) && (
         <nav class="mode-nav" aria-label="Secciones">
-          {([["develop", "image", "Revelar"], ["retouch", "brush", "Retocar"], ["design", "carousel", "Diseñar"], ["fashion", "shirt", "Moda"]] as [Mode, string, string][]).map(([m, ico, name]) => (
+          {([["develop", "image", "Revelar"], ["retouch", "brush", "Retocar"], ["design", "carousel", "Diseñar"], ["fashion", "shirt", "Moda"], ["scan", "scan", "Escanear"]] as [Mode, string, string][]).map(([m, ico, name]) => (
             <button class={"tab" + (mode === m ? " on" : "")} onClick={() => setMode(m)}><Icon name={ico} size={20} />{name}</button>
           ))}
         </nav>

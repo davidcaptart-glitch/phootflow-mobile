@@ -37,6 +37,7 @@ const P: Record<string, JSX.Element> = {
   brush: <><path d="M14 4l6 6-8.5 8.5-6-6z" /><path d="M5.5 12.5 3 21l8.5-2.5" /></>,
   tap: <><path d="M9 11V5a2 2 0 0 1 4 0v6l4.4 1a2 2 0 0 1 1.6 2.3L18 21H9.5L6 16.5a1.8 1.8 0 0 1 2.7-2.3L9 14.6" /></>,
   dropper: <><path d="m14 7 3 3M5 19l9.5-9.5M16.5 4.5a2.1 2.1 0 0 1 3 3L17 10l-3-3z" /><path d="M5 19v-2" /></>,
+  scan: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="m12 7.5 4 2.2v4.6l-4 2.2-4-2.2V9.7zM8 9.7l4 2.3 4-2.3M12 12v4.5" /></>,
   share: <><path d="M12 15V3M7 8l5-5 5 5" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></>,
   download: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 21h14" /></>,
   trash: <><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>,

@@ -43,3 +43,4 @@ export * from "./updates/changelog";
 export { setUnsavedWork, hasUnsavedWork, checkForUpdate, applyUpdate } from "./updates/pwa";
 export * as retouch from "./retouch";
 export * as fashion from "./fashion";
+export * as scan from "./scan";

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Escanear envía las fotos al PC de casa por http://192.168…: un PC no tiene certificado, y aquí no se puede limitar a esas direcciones. Lo hace la
+     app (scan/pack.ts parsePairing) y todo va cifrado con la clave del QR. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
