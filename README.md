@@ -133,6 +133,19 @@ se guarda como su propia entrada) o desde «Mis ediciones» («Elegir para dise�
 previa** deslizando página a página como en Instagram. Publicar abre Compartir con las páginas en orden y las guarda
 en «Mis ediciones».
 
+### Escanear (Pro, `scan/` + `ui/Scan.tsx`)
+
+El móvil hace las fotos y **PhootFlow en el PC hace el modelo 3D**. Se abre también sin clave de licencia.
+
+- **Captura** (`camera`, `quality`, `ring`, `shooter`): vueltas de `guides.ts`; dispara sola con la imagen quieta, nítida y desde otro ángulo, y
+  avisa de luz, brillos, distancia, altura, girar sin caminar y lados que faltan. Los grados salen de los sensores, que se ponen a cero cada vez que se
+  abre la cámara: una vuelta a medias se repite entera. Sin sensores o sin acceso a la cámara, `LOST` dice lo que se pierde.
+- **Privacidad**: cada JPEG pasa por `cleanJpeg` (sin ubicación ni datos del móvil). De fábrica solo «Objeto»; antebrazo y rostro piden permiso cada
+  vez, se guardan cifrados con una clave que no se puede sacar del navegador y solo salen cifrados. La copia de seguridad de Android los excluye.
+- **Al PC** (`pack`, `send`): por la red de casa con el QR del PC (cifrado, comprueba cada foto, sigue donde se quedó) o en un `.pfscan`. Solo admite
+  direcciones de casa. **En un navegador con https la Wi-Fi no funciona** (contenido mixto): app nativa o archivo.
+- Pruebas: `tests/scan.test.ts` y `tests/scan-pc.test.ts` (contra el receptor de verdad de `../PhootFlow`; sin él, se salta).
+
 ### Modelos de IA que sirve la app
 
 `python tools/modelos.py` deja en `apps/*/public/modelos/` (fuera de git) Real-ESRGAN (`.onnx` + `.data`, SHA-256 del
