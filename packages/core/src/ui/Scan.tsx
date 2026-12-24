@@ -47,8 +47,9 @@ function Home({ onBack, onNew, onResume }: { onBack?: () => void; onNew: (k: S.S
     void platform.kvGet<boolean>(PEOPLE).then((v) => setPeople(v === true));
     void scans.list().then(setOld, () => undefined);
   }, []);
-  const allow = (on: boolean) => {
-    if (on && !confirm("Un rostro o un cuerpo son datos personales. Las fotos se guardan cifradas en este móvil y solo salen cifradas hacia tu PC. Se pedirá permiso cada vez, y solo valen para personas adultas.")) return setPeople(false);
+  const allow = (box: HTMLInputElement) => {
+    const on = box.checked;
+    if (on && !confirm("Un rostro o un cuerpo son datos personales. Las fotos se guardan cifradas en este móvil y solo salen cifradas hacia tu PC. Se pedirá permiso cada vez, y solo valen para personas adultas.")) { box.checked = false; return; }
     setPeople(on);
     void platform.kvSet(PEOPLE, on);
   };
@@ -64,7 +65,7 @@ function Home({ onBack, onNew, onResume }: { onBack?: () => void; onNew: (k: S.S
           </button>
         );
       })}
-      <label class="row small"><input type="checkbox" checked={people} onChange={(e) => allow((e.target as HTMLInputElement).checked)} /> Permitir escanear a personas (antebrazo y rostro)</label>
+      <label class="row small"><input type="checkbox" checked={people} onChange={(e) => allow(e.target as HTMLInputElement)} /> Permitir escanear a personas (antebrazo y rostro)</label>
       {old.length > 0 && <h2 style={{ marginTop: "8px" }}>En este móvil</h2>}
       {old.map((s) => (
         <button class="choice" onClick={() => onResume(s)}>
