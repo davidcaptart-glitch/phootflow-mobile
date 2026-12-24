@@ -1,9 +1,10 @@
 // La cámara de atrás desde la página o la app: el visor para medir, la foto a su calidad y hacia dónde mira el móvil.
-import { cleanJpeg } from "./jpeg";
+import { cleanJpeg, jpegSize } from "./jpeg";
 import type { Bytes } from "./pack";
 import { facing, type Facing } from "./ring";
 
-interface StillCapture { takePhoto(o?: object): Promise<Blob>; }
+interface Most { max: number; }
+interface StillCapture { takePhoto(o?: object): Promise<Blob>; getPhotoCapabilities(): Promise<{ imageWidth?: Most; imageHeight?: Most }>; }
 declare const ImageCapture: { new (t: MediaStreamTrack): StillCapture } | undefined;
 
 export type NoCamera = "blocked" | "none" | "insecure";
@@ -26,6 +27,8 @@ export class Camera {
   limits: Limits = { frames: false, motion: true };
   private stream: MediaStream | null = null;
   private still: StillCapture | null = null;
+  /** Sin pedir tamaño, Android puede dar la foto más pequeña que sabe hacer (240 × 320). */
+  private size: object | undefined;
   private lock: { release(): Promise<void> } | null = null;
   private heard = false;
   private off = false;
@@ -45,6 +48,11 @@ export class Camera {
     if (this.off) { this.close(); return "none"; }           // se ha cerrado la pantalla mientras preguntaba
     const track = this.stream.getVideoTracks()[0];
     try { this.still = typeof ImageCapture === "undefined" ? null : new ImageCapture(track); } catch { this.still = null; }
+    try {
+      const c = await this.still?.getPhotoCapabilities();
+      if (c?.imageWidth?.max && c.imageHeight?.max) this.size = { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max };
+    } catch { /* se mira el tamaño de la foto que salga */ }
+    if (this.off) { this.close(); return "none"; }
     this.limits.frames = !this.still;
     this.video.playsInline = this.video.muted = true;
     this.video.srcObject = this.stream;
@@ -66,8 +74,13 @@ export class Camera {
   async photo(): Promise<Bytes> {
     let blob: Blob | null = null;
     if (this.still) {
-      try { blob = await this.still.takePhoto(); } catch { this.still = null; this.limits.frames = true; }
-      if (blob && blob.type !== "image/jpeg") blob = await reencode(blob);
+      try {
+        blob = await this.still.takePhoto(this.size);
+        if (blob.type !== "image/jpeg") blob = await reencode(blob);
+        const video = Math.max(this.video.videoWidth, this.video.videoHeight);
+        if (Math.max(...jpegSize(new Uint8Array(await blob.arrayBuffer()))) < video) blob = null;      // peor que el visor: mejor el visor
+      } catch { blob = null; }
+      if (!blob) { this.still = null; this.limits.frames = true; }
     }
     if (!blob) {
       const c = document.createElement("canvas");

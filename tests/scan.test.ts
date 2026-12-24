@@ -1,5 +1,5 @@
 // Escanear: lo que se mide en el visor, cuándo dispara sola, el anillo, la limpieza de las fotos y el paquete para el PC. Imágenes inventadas.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as scan from "../packages/core/src/scan";
 const { GUIDES, RULES, Ring, Shooter, Watcher, cleanJpeg, crc32, facing, parsePairing, seal, sharpness, sendToPc, toGray, turn, unseal, zip, pack, utf8, sha256, Refused, NoRoad } = scan;
 import type { Frame, Gray, PackInfo, Put, ScanKind } from "../packages/core/src/scan";
@@ -200,6 +200,29 @@ const info = async (n = 3, kind: ScanKind = "object"): Promise<PackInfo> => ({
   photos: await Promise.all(Array.from({ length: n }, async (_, i) => ({ file: `fotos/${String(i + 1).padStart(4, "0")}.jpg`, sha256: await sha256(utf8("foto" + (i + 1))) }))),
 });
 const get = async (f: string) => utf8("foto" + Number(f.slice(6, 10)));
+
+describe("la foto de la cámara", () => {
+  /** Un JPEG con ese tamaño escrito dentro (la imagen da igual). */
+  const sized = (w: number, h: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc4, 0, 3, 0, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0,
+    0xff, 0xda, 0, 3, 0, 1, 2, 3, 0xff, 0xd9]);
+  const cam = (still: object, size?: object) => Object.assign(Object.create(scan.Camera.prototype), { still, size, video: { videoWidth: 960, videoHeight: 1280 }, limits: { frames: false, motion: true } });
+  it("sabe su tamaño sin abrirla", () => {
+    expect([scan.jpegSize(sized(4080, 3072)), scan.jpegSize(new Uint8Array(4))]).toEqual([[4080, 3072], [0, 0]]);
+  });
+  it("pide la más grande y, si llega una diminuta, saca el visor y lo dice", async () => {
+    const asked: unknown[] = [], big = { imageWidth: 4080, imageHeight: 3072 };
+    const good = cam({ takePhoto: async (o: unknown) => (asked.push(o), new Blob([sized(4080, 3072)], { type: "image/jpeg" })) }, big);
+    expect(scan.jpegSize(await good.photo())).toEqual([4080, 3072]);
+    expect([asked, good.limits.frames]).toEqual([[big], false]);
+    const from: unknown[] = [], shown = { getContext: () => ({ drawImage: (v: unknown) => from.push(v) }), toBlob: (f: (b: Blob) => void) => f(new Blob([sized(960, 1280)], { type: "image/jpeg" })) };
+    vi.stubGlobal("document", { createElement: () => shown });
+    try {
+      const small = cam({ takePhoto: async () => new Blob([sized(240, 320)], { type: "image/jpeg" }) });
+      expect(scan.jpegSize(await small.photo())).toEqual([960, 1280]);
+      expect([from, small.limits.frames, small.still]).toEqual([[small.video], true, null]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
 
 describe("al PC", () => {
   it("solo a una red de casa", () => {

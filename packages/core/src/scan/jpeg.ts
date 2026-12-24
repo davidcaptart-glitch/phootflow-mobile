@@ -37,6 +37,17 @@ function makeExif({ turn, f35 }: Exif): Uint8Array {
   return new Uint8Array(d.buffer);
 }
 
+/** Ancho y alto de un JPEG, sin abrirlo; [0, 0] si no se sabe. */
+export function jpegSize(b: Uint8Array): [number, number] {
+  for (let p = 2; p + 9 < b.length && b[p] === 0xff;) {
+    const m = b[p + 1];
+    if (m === 0xff) { p++; continue; }
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [(b[p + 7] << 8) | b[p + 8], (b[p + 5] << 8) | b[p + 6]];
+    p += 2 + ((b[p + 2] << 8) | b[p + 3]);
+  }
+  return [0, 0];
+}
+
 const KEEP_ICC = "ICC_PROFILE";
 
 export function cleanJpeg(b: Uint8Array): Uint8Array {
