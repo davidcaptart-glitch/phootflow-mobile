@@ -7,8 +7,8 @@ import type { Dispositivo, Equipo, Fila } from "../api";
 import { FounderBloque } from "./founder";
 import { Licencias } from "./licencias";
 
-/** El plazo de la baja lo decide David (ID-11): un solo valor. Mientras sea null, no se enseña ningún número. */
-export const BAJA_DIAS: number | null = null;
+/** El plazo de la baja (D-457): un solo valor, el mismo que `CUENTA_BAJA_DIAS` en el servidor. Con null no se enseña ningún número. */
+export const BAJA_DIAS: number | null = 30;
 
 const SECCIONES = [
   ["/perfil", "Perfil"], ["/licencias", "Licencias"], ["/dispositivos", "Dispositivos"],
