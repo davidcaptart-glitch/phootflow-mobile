@@ -1,7 +1,7 @@
 // Web de la cuenta PHOOTFLOW (apps/cuenta): la lógica sin pantalla. El recorrido completo con la web de verdad está
 // en PhootFlow (tests/test_cuenta_e2e.py, con Edge sin ventana y el servidor falso).
 import { describe, expect, it } from "vitest";
-import { Api, ApiError, hace, joinDevices, mensaje, typoHint } from "../apps/cuenta/src/api";
+import { alPropioPC, Api, ApiError, hace, joinDevices, mensaje, typoHint } from "../apps/cuenta/src/api";
 
 class Mem {
   m = new Map<string, string>();
@@ -112,9 +112,17 @@ describe("cuenta · lógica", () => {
     expect(e1).toBeInstanceOf(ApiError);
     expect(mensaje(e1)).toBe("El correo o la contraseña no son correctos.");
     const e2 = await api.recover("a@b.c", "https://w").catch((e) => e);
-    expect(e2.code).toBe("servidor");
+    expect(e2.code).toBe("correo_no_enviado");
     expect(mensaje(e2)).not.toContain("a@b.c");
     const offline = new Api("https://x", "", new Mem(), (async () => { throw new TypeError("fail"); }) as any);
     expect(mensaje(await offline.resend("a").catch((e) => e))).toContain("Sin conexión");
+  });
+});
+
+describe("volver al programa", () => {
+  it("solo a este mismo PC", () => {
+    expect(alPropioPC("http://127.0.0.1:47821/callback?code=x")).toBe(true);
+    for (const u of ["https://127.0.0.1/", "http://127.0.0.1.malo.com/", "http://malo.com/127.0.0.1", "javascript:alert(1)", "", null, undefined])
+      expect(alPropioPC(u)).toBe(false);
   });
 });

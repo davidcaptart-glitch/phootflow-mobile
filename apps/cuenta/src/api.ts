@@ -286,6 +286,16 @@ export function hace(iso: string | undefined, now = Date.now()): string {
   return d === 1 ? "ayer" : `hace ${d} días`;
 }
 
+/** ¿La vuelta al programa va a este mismo PC? Nunca se manda el código a otro sitio. */
+export function alPropioPC(url: unknown): boolean {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Lo que se le dice a la persona por cada código. Nunca el detalle del servidor. */
 export const ERRORES: Record<string, string> = {
   invalid_credentials: "El correo o la contraseña no son correctos.",

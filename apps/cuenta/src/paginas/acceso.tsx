@@ -1,7 +1,7 @@
 /** Registro, confirmar el correo, entrar, recuperar, nueva contraseña y «Permitir» al programa. */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, Aviso, Boton, Campo, Enlace, Marco, Tarjeta, TURNSTILE_SITE, useRuta } from "../app";
-import { ApiError, mensaje, typoHint } from "../api";
+import { alPropioPC, ApiError, mensaje, typoHint } from "../api";
 import { invitacionPendiente } from "./founder";
 
 const ORIGEN = () => location.origin;
@@ -401,24 +401,28 @@ function Permitir() {
       ir("/entrar?sigue=" + encodeURIComponent(location.pathname + location.search), true);
       return;
     }
-    api.authorization(id).then(setInfo).catch((ex) => {
+    api.authorization(id).then((r: any) => {
+      if (r?.redirect_url) volver(r.redirect_url);        // ya lo permitió otra vez: el servidor no vuelve a preguntar
+      else setInfo(r);
+    }).catch((ex) => {
       if (ex instanceof ApiError && ex.status === 401) ir("/entrar?sigue=" + encodeURIComponent(location.pathname + location.search), true);
-      else setError(ex instanceof ApiError && ex.status === 404 ? "Esta petición ya no vale. Vuelve a intentarlo desde PhootFlow." : mensaje(ex));
+      else setError(ex instanceof ApiError && (ex.status === 404 || ex.code === "validation_failed") ? "Esta petición ya no vale. Vuelve a intentarlo desde PhootFlow." : mensaje(ex));
     });
   }, [id]);
+
+  const volver = (url: string, si = true) => {
+    if (!alPropioPC(url)) return setError(mensaje(new ApiError(400, "peticion")));
+    setHecho(si);
+    location.assign(url);
+  };
 
   const decidir = async (si: boolean) => {
     setOcupado(true);
     try {
-      const r = await api.consent(id, si);
-      const u = new URL(r.redirect_url);
-      if (u.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)) {
-        throw new ApiError(400, "peticion");          // solo se vuelve al propio PC
-      }
-      setHecho(si);
-      location.assign(r.redirect_url);
+      volver((await api.consent(id, si)).redirect_url, si);
     } catch (ex) {
-      setError(mensaje(ex));
+      setError(ex instanceof ApiError && ex.code === "validation_failed"
+        ? "Esta petición ya no vale. Vuelve a intentarlo desde PhootFlow." : mensaje(ex));
       setOcupado(false);
     }
   };
@@ -432,11 +436,11 @@ function Permitir() {
   return (
     <Marco>
       <Tarjeta>
-        {error ? <><h1>No se ha podido</h1><div class="mt12"><Aviso tipo="err">{error}</Aviso></div></> : !info ? (
-          <p class="muted" aria-live="polite">Cargando…</p>
-        ) : hecho ? (
+        {error ? <><h1>No se ha podido</h1><div class="mt12"><Aviso tipo="err">{error}</Aviso></div></> : hecho ? (
           <><span class="pill ok"><span class="dot" />Hecho</span><h1 class="mt12">Vuelve a PhootFlow</h1>
             <p class="muted mt8">Ya puedes cerrar esta pestaña.</p></>
+        ) : !info ? (
+          <p class="muted" aria-live="polite">Cargando…</p>
         ) : (
           <>
             <div class="fila"><img src="/logo.png" alt="" width={40} height={40} /><span class="muted" aria-hidden="true">⟶</span>
