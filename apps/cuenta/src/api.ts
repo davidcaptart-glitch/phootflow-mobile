@@ -136,9 +136,19 @@ export class Api {
     }
   }
 
+  /** Lo que acaba en un correo: si el servidor falla, lo que ha fallado es enviarlo, y se dice. */
+  private async conCorreo(path: string, opts: { body: unknown }) {
+    try {
+      return await this.call(path, opts);
+    } catch (e) {
+      if (e instanceof ApiError && e.status >= 500) throw new ApiError(e.status, "correo_no_enviado");
+      throw e;
+    }
+  }
+
   // ---- Auth
   signUp(email: string, password: string, captcha: string, redirect: string) {
-    return this.call("/auth/v1/signup?redirect_to=" + encodeURIComponent(redirect), {
+    return this.conCorreo("/auth/v1/signup?redirect_to=" + encodeURIComponent(redirect), {
       body: { email, password, gotrue_meta_security: { captcha_token: captcha },
         data: { condiciones: { aceptadas: new Date(this.now() * 1000).toISOString() } } } });
   }
@@ -150,17 +160,17 @@ export class Api {
   }
 
   magicLink(email: string, redirect: string, captcha: string) {
-    return this.call("/auth/v1/otp", { body: { email, create_user: false, redirect_to: redirect,
+    return this.conCorreo("/auth/v1/otp", { body: { email, create_user: false, redirect_to: redirect,
       gotrue_meta_security: { captcha_token: captcha } } });
   }
 
   recover(email: string, redirect: string, captcha: string) {
-    return this.call("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect), {
+    return this.conCorreo("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect), {
       body: { email, gotrue_meta_security: { captcha_token: captcha } } });
   }
 
   resend(email: string, captcha: string) {
-    return this.call("/auth/v1/resend", { body: { type: "signup", email, gotrue_meta_security: { captcha_token: captcha } } });
+    return this.conCorreo("/auth/v1/resend", { body: { type: "signup", email, gotrue_meta_security: { captcha_token: captcha } } });
   }
 
   user(): Promise<User> {
@@ -282,6 +292,7 @@ export const ERRORES: Record<string, string> = {
   email_not_confirmed: "Aún no has confirmado tu correo. Te podemos mandar otro enlace.",
   weak_password: "La contraseña es demasiado corta: al menos 10 caracteres.",
   validation_failed: "Revisa el correo.",
+  correo_no_enviado: "Ahora mismo no podemos enviarte el correo. Vuelve a probar en unos minutos; si sigue igual, escribe a hola@phootflow.com.",
   captcha_failed: "Falta la comprobación de que no eres un robot.",
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos o entra con un enlace.",
   over_email_send_rate_limit: "Hemos mandado varios correos seguidos. Espera un minuto.",
