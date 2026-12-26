@@ -143,20 +143,24 @@ export class Api {
         data: { condiciones: { aceptadas: new Date(this.now() * 1000).toISOString() } } } });
   }
 
-  async signIn(email: string, password: string): Promise<Session> {
-    return this.save(await this.call("/auth/v1/token?grant_type=password", { body: { email, password } }));
+  /* Con el CAPTCHA activado, Supabase lo pide en todo esto, no solo en el registro. */
+  async signIn(email: string, password: string, captcha: string): Promise<Session> {
+    return this.save(await this.call("/auth/v1/token?grant_type=password", {
+      body: { email, password, gotrue_meta_security: { captcha_token: captcha } } }));
   }
 
-  magicLink(email: string, redirect: string) {
-    return this.call("/auth/v1/otp", { body: { email, create_user: false, redirect_to: redirect } });
+  magicLink(email: string, redirect: string, captcha: string) {
+    return this.call("/auth/v1/otp", { body: { email, create_user: false, redirect_to: redirect,
+      gotrue_meta_security: { captcha_token: captcha } } });
   }
 
-  recover(email: string, redirect: string) {
-    return this.call("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect), { body: { email } });
+  recover(email: string, redirect: string, captcha: string) {
+    return this.call("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect), {
+      body: { email, gotrue_meta_security: { captcha_token: captcha } } });
   }
 
-  resend(email: string) {
-    return this.call("/auth/v1/resend", { body: { type: "signup", email } });
+  resend(email: string, captcha: string) {
+    return this.call("/auth/v1/resend", { body: { type: "signup", email, gotrue_meta_security: { captcha_token: captcha } } });
   }
 
   user(): Promise<User> {

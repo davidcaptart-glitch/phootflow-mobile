@@ -1,5 +1,5 @@
 /** Registro, confirmar el correo, entrar, recuperar, nueva contraseña y «Permitir» al programa. */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, Aviso, Boton, Campo, Enlace, Marco, Tarjeta, TURNSTILE_SITE, useRuta } from "../app";
 import { ApiError, mensaje, typoHint } from "../api";
 import { invitacionPendiente } from "./founder";
@@ -25,12 +25,63 @@ function Pie(p: { pregunta: string; to: string; texto: string }) {
   return <><span class="muted solo-ancho">{p.pregunta}</span><Enlace to={p.to} class="btn sm ghost">{p.texto}</Enlace></>;
 }
 
-/** El CAPTCHA (Turnstile o hCaptcha, el que se elija en Supabase): por ahora, un hueco. */
-function Captcha(p: { set: (t: string) => void }) {
+/** CAPTCHA: Cloudflare Turnstile. Sin clave pública (pruebas), un hueco y un testigo de relleno que el servidor de verdad
+ *  rechaza. Cada testigo vale una vez: tras cada envío se pide otro con `usado()`. */
+const TURNSTILE_JS = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+let cargando: Promise<any> | null = null;
+function turnstile(): Promise<any> {
+  if (!cargando) cargando = new Promise((ok, mal) => {
+    const s = document.createElement("script");
+    s.src = TURNSTILE_JS;
+    s.async = true;
+    s.onload = () => { const t = (window as any).turnstile; t ? ok(t) : mal(new Error("turnstile")); };
+    s.onerror = () => { cargando = null; s.remove(); mal(new Error("turnstile")); };
+    document.head.appendChild(s);
+  });
+  return cargando;
+}
+
+const ESPERA = "Estamos comprobando que no eres un robot. Espera un momento y vuelve a pulsar.";
+
+function useCaptcha() {
+  const [token, setToken] = useState(TURNSTILE_SITE ? "" : "hueco");
+  const [vez, setVez] = useState(0);
+  return { token, setToken, vez, usado: () => { if (TURNSTILE_SITE) { setToken(""); setVez((v) => v + 1); } } };
+}
+
+function Captcha(p: { c: ReturnType<typeof useCaptcha>; discreto?: boolean }) {
+  const sitio = useRef<HTMLDivElement>(null);
+  const id = useRef<string | null>(null);
+  const [fallo, setFallo] = useState(false);
   useEffect(() => {
-    if (!TURNSTILE_SITE) p.set("hueco");   // sin clave pública: el hueco (el servidor de verdad lo rechazará)
+    if (!TURNSTILE_SITE) return;
+    let vivo = true;
+    turnstile().then((t) => {
+      if (!vivo || !sitio.current) return;
+      id.current = t.render(sitio.current, {
+        sitekey: TURNSTILE_SITE, language: "es", theme: "dark", size: "flexible",
+        appearance: p.discreto ? "interaction-only" : "always",
+        callback: (k: string) => { setFallo(false); p.c.setToken(k); },
+        "expired-callback": () => p.c.setToken(""),
+        "error-callback": () => { p.c.setToken(""); setFallo(true); },
+      });
+    }).catch(() => vivo && setFallo(true));
+    return () => {
+      vivo = false;
+      if (id.current) (window as any).turnstile?.remove(id.current);
+      id.current = null;
+    };
   }, []);
-  return <div class="captcha" aria-label="Comprobación de que no eres un robot">Comprobación de que no eres un robot</div>;
+  useEffect(() => {
+    if (p.c.vez && id.current) (window as any).turnstile?.reset(id.current);
+  }, [p.c.vez]);
+  if (!TURNSTILE_SITE) return p.discreto ? null
+    : <div class="captcha" aria-label="Comprobación de que no eres un robot">Comprobación de que no eres un robot</div>;
+  return <div class="mt12">
+    <div ref={sitio} />
+    {fallo && <Aviso tipo="err">No se ha podido cargar la comprobación de que no eres un robot. Recarga la página; si
+      tienes un bloqueador de anuncios, desactívalo aquí.</Aviso>}
+  </div>;
 }
 
 // ---------------------------------------------------------------- registro
@@ -39,7 +90,7 @@ function Registro() {
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [acepto, setAcepto] = useState(false);
-  const [captcha, setCaptcha] = useState("");
+  const c = useCaptcha();
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const pista = typoHint(correo);
@@ -49,26 +100,30 @@ function Registro() {
     setError("");
     if (clave.length < 10) return setError("La contraseña es demasiado corta: al menos 10 caracteres.");
     if (!acepto) return setError("Para crear la cuenta hay que aceptar las condiciones y la política de privacidad.");
+    if (!c.token) return setError(ESPERA);
     setOcupado(true);
     try {
-      await api.signUp(correo.trim(), clave, captcha, ORIGEN() + "/confirmado");
+      await api.signUp(correo.trim(), clave, c.token, ORIGEN() + "/confirmado");
       ir("/confirmar?correo=" + encodeURIComponent(correo.trim()));
     } catch (ex) {
       setError(mensaje(ex));
     } finally {
+      c.usado();
       setOcupado(false);
     }
   };
 
   const enlace = async () => {
     if (!correo.includes("@")) return setError("Escribe tu correo y te mandamos el enlace.");
+    if (!c.token) return setError(ESPERA);
     setOcupado(true);
     try {
-      await api.magicLink(correo.trim(), ORIGEN() + "/");
+      await api.magicLink(correo.trim(), ORIGEN() + "/", c.token);
       ir("/confirmar?correo=" + encodeURIComponent(correo.trim()) + "&enlace=1");
     } catch (ex) {
       setError(mensaje(ex));
     } finally {
+      c.usado();
       setOcupado(false);
     }
   };
@@ -84,7 +139,7 @@ function Registro() {
             pista={pista ? `¿Querías decir ${correo.split("@")[0]}@${pista}?` : undefined} />
           <Campo id="clave" etiqueta="Contraseña" tipo="password" auto="new-password" valor={clave} set={setClave}
             requerido pista="Mínimo 10 caracteres. Mejor una frase que recuerdes." />
-          <Captcha set={setCaptcha} />
+          <Captcha c={c} />
           <label class="check">
             <input type="checkbox" checked={acepto} onChange={(e) => setAcepto((e.target as HTMLInputElement).checked)} />
             <span>Acepto las <a class="link" href="https://phootflow.com/condiciones" target="_blank" rel="noopener">condiciones</a> y
@@ -106,17 +161,21 @@ function Confirmar() {
   const correo = ruta.q.get("correo") || "";
   const [espera, setEspera] = useState(60);
   const [aviso, setAviso] = useState("");
+  const c = useCaptcha();
   useEffect(() => {
     const t = setInterval(() => setEspera((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, []);
   const otro = async () => {
+    if (!c.token) return setAviso(ESPERA);
     try {
-      await (ruta.q.get("enlace") ? api.magicLink(correo, ORIGEN() + "/") : api.resend(correo));
+      await (ruta.q.get("enlace") ? api.magicLink(correo, ORIGEN() + "/", c.token) : api.resend(correo, c.token));
       setAviso("Te hemos mandado otro.");
       setEspera(60);
     } catch (ex) {
       setAviso(mensaje(ex));
+    } finally {
+      c.usado();
     }
   };
   return (
@@ -127,6 +186,7 @@ function Confirmar() {
         <p class="muted mt8">Te hemos enviado un enlace a <b class="fuerte">{correo || "tu correo"}</b>. Ábrelo para
           terminar. Puedes abrirlo en el móvil: no hace falta que sea este navegador.</p>
         <div class="mt20"><Aviso>¿No llega? Mira en spam o en «Promociones». Tarda menos de un minuto.</Aviso></div>
+        <Captcha c={c} discreto />
         <div class="fila mt20">
           <Boton onClick={otro} disabled={espera > 0 || !correo}>Enviarme otro</Boton>
           <span class="small muted" aria-live="polite">{aviso || (espera > 0 ? `Podrás pedir otro en ${espera} s` : "")}</span>
@@ -156,13 +216,17 @@ function Confirmado() {
 function Caducado() {
   const [correo, setCorreo] = useState("");
   const [hecho, setHecho] = useState("");
+  const c = useCaptcha();
   const otro = async (e: Event) => {
     e.preventDefault();
+    if (!c.token) return setHecho(ESPERA);
     try {
-      await api.resend(correo.trim());
+      await api.resend(correo.trim(), c.token);
       setHecho("Si hay un registro pendiente con ese correo, te llegará un enlace nuevo.");
     } catch (ex) {
       setHecho(mensaje(ex));
+    } finally {
+      c.usado();
     }
   };
   return (
@@ -173,6 +237,7 @@ function Caducado() {
         <p class="muted mt8">Caducó o ya se usó. Te enviamos uno nuevo y el anterior deja de valer.</p>
         <form onSubmit={otro}>
           <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido />
+          <Captcha c={c} discreto />
           <Boton type="submit" tipo="primary block mt20">Enviarme otro enlace</Boton>
         </form>
         {hecho && <div class="mt12"><Aviso tipo="ok">{hecho}</Aviso></div>}
@@ -191,27 +256,33 @@ function Entrar() {
   const [error, setError] = useState("");
   const [nota, setNota] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const c = useCaptcha();
 
   const entrar = async (e: Event) => {
     e.preventDefault();
     setError("");
+    if (!c.token) return setError(ESPERA);
     setOcupado(true);
     try {
-      await api.signIn(correo.trim(), clave);
+      await api.signIn(correo.trim(), clave, c.token);
       ir(sigue.startsWith("/") && !sigue.startsWith("//") ? sigue : "/", true);
     } catch (ex) {
       setError(mensaje(ex));
     } finally {
+      c.usado();
       setOcupado(false);
     }
   };
   const enlace = async () => {
     if (!correo.includes("@")) return setError("Escribe tu correo y te mandamos el enlace.");
+    if (!c.token) return setError(ESPERA);
     try {
-      await api.magicLink(correo.trim(), ORIGEN() + sigue);
+      await api.magicLink(correo.trim(), ORIGEN() + sigue, c.token);
       setNota("Si hay una cuenta con ese correo, te llegará un enlace para entrar.");
     } catch (ex) {
       setError(mensaje(ex));
+    } finally {
+      c.usado();
     }
   };
   return (
@@ -226,6 +297,7 @@ function Entrar() {
             requerido error={!!error} />
           {error && <div class="mt8"><Aviso tipo="err">{error}</Aviso></div>}
           <div class="fila mt8"><Enlace to="/recuperar" class="small link derecha">¿Olvidaste la contraseña?</Enlace></div>
+          <Captcha c={c} discreto />
           <Boton type="submit" tipo="primary block mt20" ocupado={ocupado}>Entrar</Boton>
         </form>
         <div class="sep">o</div>
@@ -240,14 +312,18 @@ function Recuperar() {
   const [correo, setCorreo] = useState("");
   const [hecho, setHecho] = useState("");
   const [error, setError] = useState("");
+  const c = useCaptcha();
   const enviar = async (e: Event) => {
     e.preventDefault();
     setError("");
+    if (!c.token) return setError(ESPERA);
     try {
-      await api.recover(correo.trim(), ORIGEN() + "/nueva-contrasena");
+      await api.recover(correo.trim(), ORIGEN() + "/nueva-contrasena", c.token);
       setHecho("Si hay una cuenta con ese correo, te llegará el enlace.");
     } catch (ex) {
       setError(mensaje(ex));
+    } finally {
+      c.usado();
     }
   };
   return (
@@ -257,6 +333,7 @@ function Recuperar() {
         <p class="muted mt8">Escribe tu correo y te mandamos un enlace para poner una nueva.</p>
         <form onSubmit={enviar}>
           <Campo id="correo" etiqueta="Correo" tipo="email" auto="email" valor={correo} set={setCorreo} requerido foco />
+          <Captcha c={c} discreto />
           <Boton type="submit" tipo="primary block mt20">Enviar enlace</Boton>
         </form>
         {hecho && <div class="mt20"><Aviso tipo="ok">{hecho}</Aviso></div>}
